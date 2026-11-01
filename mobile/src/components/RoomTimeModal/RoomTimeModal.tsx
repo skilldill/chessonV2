@@ -1,4 +1,5 @@
 type RoomTimeModalProps = {
+  confirmLabel?: string;
   isOpen: boolean;
   isCreating: boolean;
   timeMinutes: number;
@@ -15,6 +16,7 @@ const MINUTES_FOR_PLAYER = [1, 2, 3, 5, 10, 15, 30, 60];
 const SECONDS_FOR_MOVE = [0, 1, 2, 3, 4, 5, 10, 15]; //, 20, 30, 40, 50, 60, 100];
 
 export const RoomTimeModal = ({
+  confirmLabel,
   isOpen,
   isCreating,
   timeMinutes,
@@ -124,7 +126,7 @@ export const RoomTimeModal = ({
             className="btn-client bg-[#4F39F6] text-white font-semibold text-[18px] hover:bg-[#4F39F6] transition-all duration-200 active:scale-[0.98] focus:outline-none touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed"
             style={{ borderRadius: 20, minHeight: 66, padding: '14px 20px' }}
           >
-            {isCreating ? t("common.creating") : t("common.create")}
+            {isCreating ? t("common.creating") : confirmLabel || t("common.create")}
           </button>
         </div>
       </div>

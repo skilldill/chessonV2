@@ -11,6 +11,7 @@ type RoomTimeModalProps = {
   showAdvancedOptions?: boolean;
   title?: string;
   subtitle?: string;
+  confirmLabel?: string;
   startPositionMode: StartPositionMode;
   customFEN: string;
   onChangeTimeMinutes: (value: number) => void;
@@ -34,6 +35,7 @@ export const RoomTimeModal = ({
   showAdvancedOptions = true,
   title,
   subtitle,
+  confirmLabel,
   startPositionMode,
   customFEN,
   onChangeTimeMinutes,
@@ -192,7 +194,7 @@ export const RoomTimeModal = ({
             disabled={isCreating}
             className="rounded-xl px-4 py-3 bg-[#4F39F6] text-white font-semibold hover:bg-[#4F39F6] transition-all duration-200 active:scale-[0.98] focus:outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isCreating ? t("common.creating") : t("common.create")}
+            {isCreating ? t("common.creating") : confirmLabel || t("common.create")}
           </button>
         </div>
       </div>

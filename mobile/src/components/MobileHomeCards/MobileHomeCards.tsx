@@ -13,11 +13,12 @@ type MobilePrimaryFeatureButtonProps = {
   to?: string;
   disabled?: boolean;
   featuredBadge?: string;
+  actionLabel?: string;
 };
 
-export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon, onClick, to, disabled, featuredBadge }: MobilePrimaryFeatureButtonProps) {
+export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon, onClick, to, disabled, featuredBadge, actionLabel }: MobilePrimaryFeatureButtonProps) {
   const isRose = tone === "rose";
-  const className = `group relative min-h-[128px] w-full overflow-hidden rounded-xl border p-4 text-left text-white transition active:scale-[0.98] ${featuredBadge ? "labs-featured-card" : ""} ${primaryToneCardClass(tone)} ${
+  const className = `group relative flex h-full min-h-[128px] w-full flex-col overflow-hidden rounded-lg border p-4 text-left text-white transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${featuredBadge ? "labs-featured-card" : ""} ${primaryToneCardClass(tone)} ${
     disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
   }`;
   const content = (
@@ -28,11 +29,11 @@ export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon
           {featuredBadge}
         </span>
       ) : null}
-      <div className="relative flex h-full items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
+      <div className="relative flex flex-1 items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
           <HomeIconBadge tone={isRose ? "rose" : tone}>{icon}</HomeIconBadge>
-          <div>
-            <p className="m-0 p-0 text-left text-[23px] font-bold leading-tight">{title}</p>
+          <div className="min-w-0">
+            <p className="m-0 p-0 text-left text-xl font-bold leading-tight">{title}</p>
             <p className="m-0 mt-1.5 text-left text-sm text-white/75">{subtitle}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {badges.map((badge) => (
@@ -43,6 +44,7 @@ export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon
         </div>
         <ArrowIcon className="mt-auto h-7 w-7 shrink-0 text-white/85 transition group-hover:translate-x-1" />
       </div>
+      {actionLabel && <span className="relative mt-4 block text-sm font-semibold">{actionLabel}</span>}
     </>
   );
 

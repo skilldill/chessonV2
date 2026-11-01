@@ -7,19 +7,19 @@ export const AppVersionCaption = () => {
         rel="noopener noreferrer"
         className="text-center opacity-70 hover:opacity-100 transition-opacity"
       >
-        <span className="text-[#fff]">v2.1.0 +{" "}</span>
+        <span className="text-[#fff]">v2.2.0 +{" "}</span>
         <span className="font-extrabold bg-gradient-to-r from-[#E810A7] to-[#FFE600] bg-clip-text text-transparent italic">
-          Puzzles and Analysis
+          3D Chess
         </span>
       </a>
-      <a
+      {/* <a
         href="https://t.me/chessonme"
         target="_blank"
         rel="noopener noreferrer"
         className="text-[#fff] opacity-70 hover:opacity-100 transition-opacity"
       >
         Telegram
-      </a>
+      </a> */}
     </div>
   );
 };
