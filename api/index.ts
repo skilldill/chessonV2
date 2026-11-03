@@ -17,6 +17,7 @@ import { Game } from './models/Game';
 import { GameAnalysis } from './models/GameAnalysis';
 import { Puzzle, type IPuzzleMoveData, type PuzzleStatus } from './models/Puzzle';
 import { Tournament } from './models/Tournament';
+import { adminTournamentPagination, adminTournamentSummary, playedTournamentFilter } from './utils/adminTournaments';
 import { hashPassword, comparePassword } from './utils/password';
 import { createToken, verifyToken } from './utils/jwt';
 import { sendVerificationEmail, sendPasswordResetEmail, sendTestEmail } from './utils/email';
@@ -3491,11 +3492,12 @@ app.get('/api/admin/stats/overview', async ({ headers, set }) => {
   }
 
   try {
-    const [gamesWithResult, totalRegisteredUsers, totalGameAnalyses, uniqueAnalysisViewerKeys] = await Promise.all([
+    const [gamesWithResult, totalRegisteredUsers, totalGameAnalyses, uniqueAnalysisViewerKeys, playedOnlineTournaments] = await Promise.all([
       Game.countDocuments({ 'result.resultType': { $exists: true } }),
       User.countDocuments({}),
       GameAnalysis.countDocuments({}),
-      GameAnalysis.distinct('uniqueViewerKeys')
+      GameAnalysis.distinct('uniqueViewerKeys'),
+      Tournament.countDocuments(playedTournamentFilter)
     ]);
     const gamesWithoutResult = getOngoingGamesCount();
 
@@ -3507,7 +3509,8 @@ app.get('/api/admin/stats/overview', async ({ headers, set }) => {
         gamesWithoutResult,
         totalRegisteredUsers,
         totalGameAnalyses,
-        uniqueAnalysisViewers: uniqueAnalysisViewerKeys.filter(Boolean).length
+        uniqueAnalysisViewers: uniqueAnalysisViewerKeys.filter(Boolean).length,
+        playedOnlineTournaments
       }
     };
   } catch (error: any) {
@@ -3517,6 +3520,35 @@ app.get('/api/admin/stats/overview', async ({ headers, set }) => {
       success: false,
       error: error.message || 'Failed to get admin overview stats'
     };
+  }
+});
+
+app.get('/api/admin/tournaments', async ({ headers, query, set }) => {
+  if (!hasAdminAccess(headers)) {
+    set.status = 401;
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  try {
+    const { page, limit } = adminTournamentPagination(query);
+    const [total, tournaments] = await Promise.all([
+      Tournament.countDocuments(playedTournamentFilter),
+      Tournament.find(playedTournamentFilter)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .select('title participants.id rounds.matches.status rounds.matches.result rounds.matches.endedAt rounds.endedAt roundsCount timeControl createdAt')
+        .lean()
+    ]);
+    return {
+      success: true,
+      tournaments: tournaments.map(adminTournamentSummary),
+      pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }
+    };
+  } catch (error: any) {
+    console.error('Admin tournaments list error:', error);
+    set.status = 500;
+    return { success: false, error: error.message || 'Failed to get admin tournaments' };
   }
 });
 

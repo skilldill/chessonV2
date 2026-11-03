@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { adminRequest, API_BASE_URL, GAME_BASE_URL } from './api';
+import { TournamentsSection } from './TournamentsSection';
 
 type OverviewStats = {
   totalGames: number;
@@ -7,6 +9,7 @@ type OverviewStats = {
   totalRegisteredUsers: number;
   totalGameAnalyses: number;
   uniqueAnalysisViewers: number;
+  playedOnlineTournaments: number;
 };
 
 type AdminUser = {
@@ -63,11 +66,6 @@ type Pagination = {
   totalPages: number;
 };
 
-type ApiFailure = {
-  success: false;
-  error: string;
-};
-
 type PuzzleImportResult = {
   success: true;
   importedCount: number;
@@ -81,39 +79,9 @@ type PuzzleImportResult = {
   }>;
 };
 
-// const API_BASE_URL = '/api'; // локально
-const API_BASE_URL = '/api/api'; // прод
-const GAME_BASE_URL = import.meta.env.VITE_ADMIN_GAME_BASE_URL || 'https://game.chesson.me';
-const ADMIN_HEADER_NAME = 'x-admin-secret';
-const ADMIN_HEADER_VALUE = import.meta.env.VITE_ADMIN_API_KEY || 'local-chesson-admin-secret';
-
-async function adminRequest<T extends object>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      [ADMIN_HEADER_NAME]: ADMIN_HEADER_VALUE,
-      'Content-Type': 'application/json',
-      ...(init?.headers || {})
-    }
-  });
-
-  const contentType = response.headers.get('content-type') || '';
-  if (!contentType.includes('application/json')) {
-    const rawText = await response.text();
-    throw new Error(rawText || 'Non-JSON response from API');
-  }
-
-  const payload = (await response.json()) as T | ApiFailure;
-
-  if (!response.ok || ('success' in payload && payload.success === false)) {
-    throw new Error('error' in payload ? payload.error : 'Request failed');
-  }
-
-  return payload as T;
-}
-
 function App() {
-  const [activeTab, setActiveTab] = useState<'overview' | 'puzzles' | 'users'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'tournaments' | 'puzzles' | 'users'>('overview');
+  const [tournamentsRefreshKey, setTournamentsRefreshKey] = useState(0);
   const [overview, setOverview] = useState<OverviewStats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [analyses, setAnalyses] = useState<AdminAnalysis[]>([]);
@@ -212,6 +180,7 @@ function App() {
 
   const refreshAll = useCallback(async () => {
     setError(null);
+    setTournamentsRefreshKey(value => value + 1);
     try {
       await Promise.all([loadStats(), loadUsers(), loadAnalyses(), loadPuzzles()]);
     } catch (err) {
@@ -431,12 +400,20 @@ function App() {
           <button className={activeTab === 'puzzles' ? 'tab active' : 'tab'} onClick={() => setActiveTab('puzzles')}>
             Puzzles
           </button>
+          <button className={activeTab === 'tournaments' ? 'tab active' : 'tab'} onClick={() => setActiveTab('tournaments')}>
+            Tournaments
+          </button>
           <button className={activeTab === 'users' ? 'tab active' : 'tab'} onClick={() => setActiveTab('users')}>
             Users
           </button>
         </nav>
 
         <section className="cards-grid">
+          <article className="stat-card">
+            <p>Completed online tournaments</p>
+            <h2>{overview?.playedOnlineTournaments ?? '-'}</h2>
+            <button className="btn" onClick={() => setActiveTab('tournaments')}>View tournaments</button>
+          </article>
           <article className="stat-card">
             <p>Total games</p>
             <h2>{overview?.totalGames ?? '-'}</h2>
@@ -526,6 +503,8 @@ function App() {
             </table>
           </div>
         </section>}
+
+        {activeTab === 'tournaments' && <TournamentsSection refreshKey={tournamentsRefreshKey} />}
 
         {activeTab === 'puzzles' && <section className="users-section">
           <div className="users-toolbar">
