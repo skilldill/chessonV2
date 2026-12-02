@@ -65,7 +65,7 @@ PUBLIC_SITE_URL=https://example.com npm run build
 Dockerfile собирает Astro на Node.js 24 и публикует статические файлы через Apache
 на внутреннем порту 80, по аналогии с `site`. `.dockerignore` исключает локальные
 зависимости, сборки и `.env` из контекста. Для смены canonical доступен build argument
-`PUBLIC_SITE_URL`; по умолчанию остаётся `https://шахматы-онлайн.рф`.
+`PUBLIC_SITE_URL`; по умолчанию остаётся `https:/shakhmaty.online`.
 Для `shakhmaty` используется официальный реестр `https://registry.npmjs.org`:
 стороннее зеркало возвращало 403 при скачивании `p-queue`. При необходимости реестр
 можно переопределить через build argument `NPM_REGISTRY`. Для сборки без изменения

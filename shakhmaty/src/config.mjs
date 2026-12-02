@@ -1,4 +1,4 @@
-export const SITE_URL = new URL(process.env.PUBLIC_SITE_URL || 'https://шахматы-онлайн.рф').origin;
+export const SITE_URL = new URL(process.env.PUBLIC_SITE_URL || 'https://shakhmaty.online').origin;
 export const GAME_URL = 'https://3d.chesson.me';
 
 /** @param {string} mode */
