@@ -66,7 +66,7 @@ it('offers five unique Latin aliases per language with localized canonical pages
     const aliases = [...BOT_GAME_RU_SLUGS, ...BOT_GAME_EN_SLUGS];
     expect(new Set(aliases).size).toBe(10);
     for (const alias of aliases) expect(alias).toMatch(/^[a-z_]+$/);
-    expect(BOT_GAME_TRANSLATIONS.ru.canonical).toBe('https://chesson.me/ru/play-chess-with-bot/');
-    expect(BOT_GAME_TRANSLATIONS.en.canonical).toBe('https://chesson.me/play-chess-with-bot/');
+    expect(BOT_GAME_TRANSLATIONS.ru.canonical).toBe('https://chesson.me/play-chess-with-bot/');
+    expect(BOT_GAME_TRANSLATIONS.en.canonical).toBe('https://chesson.me/en/play-chess-with-bot/');
     expect(JSON.stringify(BOT_GAME_TRANSLATIONS.en)).not.toMatch(/[а-яё]/i);
 });

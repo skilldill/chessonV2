@@ -1,7 +1,7 @@
 import { FRIEND_GAME_TRANSLATIONS } from './friendGame';
 
-export const BOT_GAME_CANONICAL = 'https://chesson.me/ru/play-chess-with-bot/';
-export const BOT_GAME_EN_CANONICAL = 'https://chesson.me/play-chess-with-bot/';
+export const BOT_GAME_CANONICAL = 'https://chesson.me/play-chess-with-bot/';
+export const BOT_GAME_EN_CANONICAL = 'https://chesson.me/en/play-chess-with-bot/';
 export const BOT_GAME_RU_SLUGS = [
   'shahmaty_online_s_botom',
   'igrat_v_shahmaty_s_botom',

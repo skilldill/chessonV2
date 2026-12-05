@@ -2,6 +2,7 @@ import { BrowserRouter, Redirect, Route, Switch } from 'react-router-dom';
 
 import 'react-chessboard-ui/dist/index.css';
 import './styles/index.css';
+import './styles/winter.css';
 import './theme/variables.css';
 
 // Custom screens
@@ -18,6 +19,7 @@ import ProfileScreen from './screens/ProfileScreen/ProfileScreen';
 import { CreateTournamentScreen, TournamentRoomScreen } from './screens/TournamentScreen/TournamentScreen';
 import { HomeRedirect } from './components/HomeRedirect/HomeRedirect';
 import { MainAuthGuard } from './components/HomeRedirect/MainAuthGuard';
+import { Snowfall } from './components/Snowfall/Snowfall';
 import { useRestoreGame } from './hooks/useRestoreGame';
 import { useUserAppearancePreload } from './hooks/useUserAppearancePreload';
 import { GameAnalysisScreen } from './screens/GameAnalysisScreen/GameAnalysisScreen';
@@ -88,6 +90,7 @@ const App: React.FC = () => {
           <ProfileScreen />
         </Route>
       </Switch>
+      <Snowfall />
     </BrowserRouter>
   );
 };

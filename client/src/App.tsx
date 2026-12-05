@@ -39,8 +39,10 @@ import { CreateCustomFenRoomScreen } from "./screens/CreateCustomFenRoomScreen/C
 import { CreateTournamentScreen, TournamentRoomScreen } from "./screens/TournamentScreen/TournamentScreen";
 import { GameAnalysisScreen } from "./screens/GameAnalysisScreen/GameAnalysisScreen";
 import { AppTopBar } from "./components/AppTopBar/AppTopBar";
+import { Snowfall } from "./components/Snowfall/Snowfall";
 import { PuzzleListScreen } from "./screens/PuzzleListScreen/PuzzleListScreen";
 import { PuzzleScreen } from "./screens/PuzzleScreen/PuzzleScreen";
+import "./styles/winter.css";
 
 // Все изображения для предзагрузки (вынесено за пределы компонента)
 const ALL_IMAGES = [
@@ -108,6 +110,7 @@ function App() {
   return (
     <Router>
       <AppRoutes />
+      <Snowfall />
     </Router>
   );
 }

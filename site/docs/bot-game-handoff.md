@@ -2,7 +2,7 @@
 
 ## Страницы
 
-Основные страницы: `/ru/play-chess-with-bot/` и `/play-chess-with-bot/`.
+Основные страницы — `/play-chess-with-bot/` на русском и `/en/play-chess-with-bot/` на английском.
 Русские дополнительные адреса:
 
 - `/shahmaty_online_s_botom/`
@@ -13,11 +13,11 @@
 
 Английские дополнительные адреса:
 
-- `/play_chess_with_a_bot/`
-- `/chess_online_with_a_bot/`
-- `/play_chess_against_computer/`
-- `/chess_vs_computer/`
-- `/chess_with_a_bot_no_signup/`
+- `/en/play_chess_with_a_bot/`
+- `/en/chess_online_with_a_bot/`
+- `/en/play_chess_against_computer/`
+- `/en/chess_vs_computer/`
+- `/en/chess_with_a_bot_no_signup/`
 
 Каждый язык использует один canonical; дополнительные адреса не дублируются
 в sitemap. Это альтернативные входы, а не десять независимо индексируемых

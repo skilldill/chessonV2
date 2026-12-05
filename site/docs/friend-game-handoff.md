@@ -5,7 +5,7 @@
 Обёртка страницы находится в `src/components/FriendGamePage.astro`, общая разметка
 в `src/components/GameLandingPage.astro`, настройки в
 `src/components/GameLandingSettings.astro`. Она открывается по существующему адресу
-`/ru/play-chess-with-friends-link/` и по пяти дополнительным адресам:
+`/play-chess-with-friends-link/` и по пяти дополнительным адресам:
 
 - `/shahmaty_online_s_drugom_po_ssylke/`
 - `/shahmaty_online_s_drugom/`

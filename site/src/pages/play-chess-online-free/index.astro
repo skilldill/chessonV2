@@ -2,154 +2,189 @@
 import SeoLayout from '../../layouts/SeoLayout.astro';
 import SeoPageLayout from '../../components/seo/SeoPageLayout.astro';
 
-const title = 'Play Chess Online for Free | Chesson';
-const description = 'Play chess online for free in your browser. No installation, fast game setup, and easy friend invites with a simple link.';
+const title = 'Играть в шахматы онлайн бесплатно';
+const description = 'Играй в шахматы онлайн бесплатно: без установки, в браузере, с друзьями по ссылке. Создай игру за минуту и начинай партию сразу.';
 const canonicalUrl = 'https://chesson.me/play-chess-online-free/';
 
 const breadcrumbs = [
-  { name: 'Home', url: 'https://chesson.me/' },
-  { name: 'Play chess online for free', url: canonicalUrl },
+  { name: 'Главная', url: 'https://chesson.me/' },
+  { name: 'Играть в шахматы онлайн бесплатно', url: canonicalUrl },
 ];
 
 const faq = [
   {
-    question: 'Is Chesson free to use?',
-    answer: 'Yes. You can start and play online chess games for free in your browser.',
+    question: 'Нужно ли платить за игру в шахматы на Chesson?',
+    answer: 'Нет, базовый формат игры доступен бесплатно. Вы создаете партию и играете прямо в браузере без обязательной оплаты.',
   },
   {
-    question: 'Do I need to install an app?',
-    answer: 'No. Chesson works directly in modern browsers, so no installation is required.',
+    question: 'Можно ли играть без установки программы?',
+    answer: 'Да. Платформа работает в браузере, поэтому ничего скачивать и устанавливать не нужно.',
   },
   {
-    question: 'Can I invite a friend to my game?',
-    answer: 'Yes. Create a game and share the invite link with your friend to start a match quickly.',
+    question: 'Как быстро начать партию?',
+    answer: 'Обычно это занимает меньше минуты: создаете игру, получаете ссылку и отправляете ее другу.',
   },
   {
-    question: 'Can beginners use this platform?',
-    answer: 'Absolutely. The setup is simple and works well for both beginners and experienced players.',
+    question: 'Подходит ли сервис для игры с телефона?',
+    answer: 'Да, можно играть как с компьютера, так и с мобильных устройств, если есть современный браузер и интернет.',
   },
   {
-    question: 'Can I play from mobile devices?',
-    answer: 'Yes, as long as you have a supported browser and internet connection.',
+    question: 'Обязательно ли регистрироваться?',
+    answer: 'Нет, можно начать без регистрации. Аккаунт может понадобиться только для дополнительных удобств и истории.',
   },
   {
-    question: 'Do I have to sign up first?',
-    answer: 'No, sign-up is optional for getting started. You can begin with a quick game flow.',
+    question: 'Можно ли отправить ссылку нескольким друзьям?',
+    answer: 'Да, ссылку можно пересылать в мессенджерах. В партию подключится тот, кто откроет ее как соперник.',
   },
 ];
 
 const hero = {
-  h1: 'Play chess online for free',
-  kicker: 'ChessOn • Browser-first chess',
+  h1: 'Играть в шахматы онлайн бесплатно',
+  kicker: 'ChessOn • Быстрый старт',
   summary:
-    'Launch a match in your browser, send one invite link, and start playing without installs or onboarding friction. Built for fast daily games.',
+    'Браузерные шахматы без установки и долгой регистрации. Создайте комнату, отправьте ссылку и начните партию в том же окне, где вы общаетесь с другом.',
   primaryCta: { label: 'Create game', href: 'https://game.chesson.me/' },
   secondaryCta: { label: 'Play as guest', href: 'https://game.chesson.me/' },
   ghostCta: { label: 'Learn rules', href: '/chess-rules-for-beginners/' },
 };
 
 const valueProps = [
-  { title: 'No install', description: 'Everything runs in-browser, so there is nothing to download first.' },
-  { title: 'Instant link invites', description: 'Start a room once and invite friends using the same chat flow you already use.' },
-  { title: 'Clean UI', description: 'Focused board layout with clear actions and minimal visual noise.' },
-  { title: 'Cross-device', description: 'Play on desktop or mobile in modern browsers with the same flow.' },
-  { title: 'Beginner-friendly', description: 'Simple enough for first-time players, practical enough for regular practice.' },
-  { title: 'Free access', description: 'Core gameplay is available without paywall friction.' },
+  {
+    title: 'Старт за минуту',
+    description: 'Без длинного онбординга: открыли страницу, создали матч и сразу начали игру.',
+  },
+  {
+    title: 'Один линк для друга',
+    description: 'Ссылка работает в любом удобном чате и ведет прямо к нужной доске.',
+  },
+  {
+    title: 'Чистый интерфейс',
+    description: 'Никакой перегрузки: акцент на доске, времени и понятных действиях.',
+  },
+  {
+    title: 'С мобильного и десктопа',
+    description: 'Партии запускаются на телефоне, планшете и компьютере в современном браузере.',
+  },
+  {
+    title: 'Подходит новичкам',
+    description: 'Можно начать с базовых правил и сразу проверять идеи в реальной партии.',
+  },
+  {
+    title: 'Бесплатно',
+    description: 'Базовый сценарий игры доступен без оплаты и без технической рутины.',
+  },
 ];
 
 const steps = [
-  { title: 'Open a new room', description: 'Click Create game and spin up a fresh board in seconds.' },
-  { title: 'Copy your invite link', description: 'The room link appears immediately after creation.' },
-  { title: 'Share it with a friend', description: 'Send the link in Telegram, Discord, WhatsApp, or email.' },
-  { title: 'Start playing', description: 'As soon as your friend joins, the match is live.' },
+  {
+    title: 'Создайте комнату',
+    description: 'Нажмите Create game и получите новый матч без лишних экранов.',
+  },
+  {
+    title: 'Скопируйте ссылку',
+    description: 'Приглашение генерируется сразу после создания игры.',
+  },
+  {
+    title: 'Поделитесь с соперником',
+    description: 'Отправьте ссылку в Telegram, WhatsApp, Discord или любой другой чат.',
+  },
+  {
+    title: 'Играйте сразу',
+    description: 'После перехода друга по ссылке доска открывается и партия начинается.',
+  },
 ];
 
 const useCases = [
-  { title: 'Evening match with a friend', description: 'Quick setup for a casual game after work or class.' },
-  { title: 'Mobile game on the go', description: 'Open the board from your phone during short breaks.' },
-  { title: 'Fast rematch series', description: 'Create the next room instantly and keep the training rhythm.' },
+  {
+    title: 'С другом вечером',
+    description: 'Договорились в чате и стартовали матч без дополнительных установок.',
+  },
+  {
+    title: 'С телефона в дороге',
+    description: 'Быстрая партия в браузере, когда есть 15-20 минут свободного времени.',
+  },
+  {
+    title: 'Быстрый рематч',
+    description: 'После завершения игры сразу создайте новую комнату и продолжайте серию.',
+  },
 ];
 
 const internalLinks = [
   {
-    title: 'Play with friends by link',
-    description: 'Detailed friend-invite flow and match routine ideas.',
+    title: 'Играть с друзьями по ссылке',
+    description: 'Подробный сценарий приглашений и регулярных матчей.',
     href: '/play-chess-with-friends-link/',
   },
   {
-    title: 'Online chess without sign-up',
-    description: 'Account-optional path for even lower friction.',
-    href: '/online-chess-without-signup/',
+    title: 'Онлайн шахматы без регистрации',
+    description: 'Как запускать партии без обязательного аккаунта.',
+    href: '/online-chess-without-registration/',
   },
   {
-    title: 'Играть в шахматы онлайн бесплатно (RU)',
-    description: 'Russian version of the same page and structure.',
-    href: '/ru/play-chess-online-free/',
+    title: 'Chess rules for beginners (EN)',
+    description: 'Английская версия правил для друзей и коллег.',
+    href: '/en/chess-rules-for-beginners/',
   },
 ];
 ---
 
 <SeoLayout
-  lang="en"
+  lang="ru"
   title={title}
   description={description}
   canonicalUrl={canonicalUrl}
-  locale="en_US"
-  alternates={[
-    { lang: 'en', url: 'https://chesson.me/play-chess-online-free/' },
-    { lang: 'ru', url: 'https://chesson.me/ru/play-chess-online-free/' },
-    { lang: 'x-default', url: 'https://chesson.me/play-chess-online-free/' },
-  ]}
+  locale="ru_RU"
   breadcrumbs={breadcrumbs}
   faq={faq}
 >
   <SeoPageLayout
     hero={hero}
-    valueTitle="Why this free format works"
+    valueTitle="Почему выбирают этот формат"
     valueProps={valueProps}
-    quickCallout="One click flow: create game -> share link"
-    trustTitle="Trust highlights"
-    trustPoints={['No installation', 'Works on mobile', 'Free to start']}
-    howTitle="How it works"
+    quickCallout="В 1 клик: создать игру -> поделиться ссылкой"
+    trustTitle="Блок доверия"
+    trustPoints={['Без установки', 'Работает на телефоне', 'Бесплатно']}
+    howTitle="Как это работает"
     steps={steps}
-    useCasesTitle="Use cases"
+    useCasesTitle="Сценарии использования"
     useCases={useCases}
     faqTitle="FAQ"
     faq={faq}
-    linksTitle="Read also"
+    linksTitle="Читайте также"
     links={internalLinks}
-    stickyTitle="Ready to play"
-    stickyText="Open a room and share the link in under a minute."
-    stickyCta={{ label: 'Create game', href: 'https://game.chesson.me/' }}
+    stickyTitle="Быстрый матч"
+    stickyText="Откройте комнату и отправьте другу ссылку за минуту."
+    stickyCta={{ label: 'Создать игру', href: 'https://game.chesson.me/' }}
   >
     <section class="seo-section">
-      <h2>Free online chess with product-level UX</h2>
+      <h2>Онлайн-шахматы без лишней подготовки</h2>
       <p>
-        Free chess platforms are only useful when the first match starts quickly. In most real sessions, players do not want to read a long setup
-        guide, install software, and then explain the process to a friend. They want a board, a shareable link, and a stable connection. That is
-        why this page is structured around the same product flow as the app itself: low-friction entry, clear actions, and immediate gameplay.
-        The result is less drop-off before the first move and more repeat sessions week after week.
+        Бесплатные шахматы онлайн становятся удобными только тогда, когда технический путь действительно короткий. В реальном сценарии человек не
+        хочет ставить новое приложение, проходить длинные формы и разбираться в десятке экранов до первого хода. Ему нужен понятный запуск партии,
+        куда легко пригласить другого игрока. Поэтому в ChessOn основа страницы строится вокруг простого действия: создать матч и сразу поделиться
+        ссылкой. Это снимает главный барьер входа и делает игру регулярной.
       </p>
       <p>
-        This model works for both casual players and focused improvers. Casual players value speed and simplicity, while improving players value
-        repeatability. If room creation and invites are predictable, it is easier to run short training blocks, quick rematches, and post-game
-        reviews with the same opponent. The interface should stay out of the way so decisions happen on the board, not in onboarding menus.
+        Формат особенно полезен для дружеских игр после работы, учебы или в дороге. Один игрок может быть на ноутбуке, второй на телефоне, но
+        интерфейс и логика входа остаются одинаково прозрачными. Если вы только начинаете, такой путь снижает стресс: сначала делаете ходы,
+        параллельно закрепляете базовые принципы, и только потом углубляетесь в теорию. Если вы уже играете давно, ценность та же самая — быстрый
+        старт и повторяемые матчи без рутины.
       </p>
     </section>
 
     <section class="seo-section">
-      <h2>Turn quick games into steady progress</h2>
+      <h2>Как получать больше пользы от бесплатных партий</h2>
       <p>
-        A free game gives more value when each session has one intention. Keep it small: castle early, avoid undefended pieces, or track center
-        control through the first ten moves. One tactical goal is enough to make short games more deliberate. After the game, review one missed
-        tactic and one strategic decision, then launch the rematch immediately. This compact loop takes minutes and creates measurable progress over
-        time without heavy study overhead.
+        Чтобы каждая игра давала заметный прогресс, используйте небольшой фокус на матч: например, сделать рокировку до 10-го хода, не оставлять
+        фигуры без защиты или контролировать центр первыми тремя легкими фигурами. Маленькая цель делает решения осмысленнее даже в короткой
+        партии. После завершения достаточно обсудить два момента: где потеряли темп и какой ход стоило выбрать вместо сыгранного. Такой разбор
+        занимает пару минут, но даёт сильный эффект в следующем рематче.
       </p>
       <p>
-        If you play mostly with the same partner, combine this page with
-        <a href="/play-chess-with-friends-link/">friend-link match routines</a>. If your focus is fundamentals, keep
-        <a href="/chess-rules-for-beginners/">beginner rules</a> nearby and apply one concept per match. This play-review-repeat cycle is
-        usually more effective than reading long theory without live practice.
+        Полезно держать рядом смежные материалы и переключаться между ними в один клик: сначала
+        <a href="/chess-rules-for-beginners/">кратко повторить правила</a>, затем открыть матч и сразу применить идею. Если играете чаще с
+        конкретным соперником, перейдите к странице <a href="/play-chess-with-friends-link/">игра по ссылке с друзьями</a> и выстройте
+        стабильный еженедельный ритм. Такой цикл «прочитал -> сыграл -> разобрал» дает лучший баланс между комфортом и ростом навыка.
       </p>
     </section>
   </SeoPageLayout>

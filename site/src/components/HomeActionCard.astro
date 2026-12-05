@@ -1,0 +1,126 @@
+---
+interface Props {
+  href: string;
+  accent: 'violet' | 'rose' | 'sky' | 'gold';
+  gameMode?: 'friend' | 'bot';
+  title: string;
+  description: string;
+  actionLabel: string;
+}
+
+const { href, accent, gameMode, title, description, actionLabel } = Astro.props;
+---
+
+<a class="home-action-card" data-accent={accent} data-home-game-mode={gameMode} href={href}>
+  <span class="action-icon" aria-hidden="true"><slot /></span>
+  <div class="action-copy">
+    <h2>{title}</h2>
+    <p>{description}</p>
+  </div>
+  <span class="action-label">{actionLabel}<span aria-hidden="true">→</span></span>
+</a>
+
+<style>
+  .home-action-card[data-accent="violet"] { --accent: #9483ff; }
+  .home-action-card[data-accent="rose"] { --accent: #fb7895; }
+  .home-action-card[data-accent="sky"] { --accent: #63c9fa; }
+  .home-action-card[data-accent="gold"] { --accent: #f5c856; }
+
+  .home-action-card {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.15rem;
+    min-height: 14rem;
+    min-width: 0;
+    padding: clamp(1.2rem, 3vw, 2rem);
+    overflow: hidden;
+    border-top: 1px solid color-mix(in srgb, var(--accent) 42%, #ccdef526);
+    border-left: 1px solid color-mix(in srgb, var(--accent) 42%, #ccdef526);
+    border-radius: 1.5rem;
+    color: #f6f9ff;
+    background: linear-gradient(155deg, #e1edff24, #c9d9f115 55%, #c4d5ef1b), #101521b8;
+    -webkit-backdrop-filter: blur(24px) saturate(115%);
+    backdrop-filter: blur(24px) saturate(115%);
+    box-shadow: inset 0 1px 0 #f1f8ff24, inset 0 0 24px #dceeff14, 0 14px 28px -17px #000b;
+    transition: border-color 180ms ease, transform 180ms ease;
+  }
+
+  .home-action-card::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -1rem;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 8% 10%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 60%),
+      radial-gradient(ellipse at 95% 95%, color-mix(in srgb, var(--accent) 17%, transparent), transparent 58%),
+      radial-gradient(ellipse at 93% 2%, #cfebff30, transparent 52%);
+    filter: blur(16px);
+  }
+
+  .action-icon,
+  .action-label {
+    color: color-mix(in srgb, var(--accent) 52%, #f8fbff);
+    border: 1px solid color-mix(in srgb, var(--accent) 34%, #d9eaff16);
+    background: color-mix(in srgb, var(--accent) 13%, #dceaff0c);
+    box-shadow: inset 0 1px 0 #f1f8ff17;
+  }
+
+  .action-icon {
+    display: grid;
+    place-items: center;
+    width: 3.15rem;
+    aspect-ratio: 1;
+    border-radius: 1rem;
+  }
+
+  .action-icon :global(svg) { width: 1.65rem; height: 1.65rem; }
+
+  .action-copy h2 {
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+    line-height: 1.12;
+    font-weight: 700;
+  }
+
+  .action-copy p {
+    margin-top: 0.5rem;
+    font-size: 1.05rem;
+    line-height: 1.5;
+    color: #e4e9f2cc;
+  }
+
+  .action-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-top: auto;
+    padding: 0.4rem 0.8rem;
+    border-radius: 2rem;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    font-weight: 600;
+  }
+
+  .home-action-card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  @media (hover: hover) {
+    .home-action-card:hover {
+      border-color: color-mix(in srgb, var(--accent) 73%, #ccdef526);
+      /* transform: translateY(-2px); */
+    }
+  }
+
+  .home-action-card:active { transform: scale(0.99); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .home-action-card { transition: none; }
+    .home-action-card:hover,
+    .home-action-card:active { transform: none; }
+  }
+</style>

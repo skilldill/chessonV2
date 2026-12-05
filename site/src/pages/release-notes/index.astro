@@ -4,217 +4,212 @@ import Layout from "../../layouts/Layout.astro";
 const releases = [
 	{
 		version: "v2.0.0",
-		title: "Chess puzzles",
+		title: "Шахматные задачи",
 		items: [
-			"Added chess puzzles generated from completed games.",
-			"Added puzzle solving on desktop and mobile.",
-			"Added hints, move history, and automatic puzzle replies on the board.",
-			"Added random puzzle selection and puzzle ratings.",
-			"Added admin tools for puzzle monitoring, rating stats, and blocking low-quality puzzles.",
-			"Added a puzzle generator service for creating tasks from game history.",
-			"Updated the main screens on desktop and mobile for the new puzzle flow.",
+			"Добавили шахматные задачи, сформированные из завершенных партий.",
+			"Добавили решение задач на desktop и mobile.",
+			"Добавили подсказки, историю ходов и автоматические ответы задачи на доске.",
+			"Добавили случайный подбор задач и оценки задач.",
+			"Добавили admin-инструменты для мониторинга задач, статистики оценок и блокировки некачественных задач.",
+			"Добавили сервис генерации задач из истории партий.",
+			"Обновили главные экраны desktop и mobile под новый сценарий решения задач.",
 		],
 	},
 	{
 		version: "v1.1.0",
-		title: "Game analysis and position setup",
+		title: "Анализ партий и игра из позиции",
 		items: [
-			"Create a game from a chosen position.",
-			"Open analysis right after a game ends.",
-			"Improved the app layout on large desktop screens.",
-			"Fixed analysis refresh behavior.",
-			"Fixed long castling.",
-			"Fixed fullscreen scrolling.",
-			"Improved bot game stability.",
+			"Добавили создание игры из выбранной позиции.",
+			"Добавили кнопку анализа сразу после завершения партии.",
+			"Улучшили экран приложения на больших desktop-экранах.",
+			"Исправили обновление страницы анализа.",
+			"Исправили длинную рокировку.",
+			"Исправили прокрутку в полноэкранном режиме.",
+			"Улучшили стабильность игры с ботом.",
 		],
 	},
 	{
 		version: "v1.0.0",
-		title: "Full game analysis",
+		title: "Полный анализ партии",
 		items: [
-			"Added full post-game analysis.",
-			"Added an analysis screen after the game.",
-			"Added an evaluation chart.",
-			"Added accuracy scoring.",
-			"Added highlights for strong and weak moves.",
-			"Added saved bot games.",
-			"Added analysis on mobile.",
+			"Добавили полноценный анализ партий.",
+			"Добавили экран анализа после игры.",
+			"Добавили график оценки позиции.",
+			"Добавили оценку точности игры.",
+			"Добавили разбор сильных и слабых ходов.",
+			"Добавили сохранение партий с ботом.",
+			"Добавили анализ на мобильной версии.",
 		],
 	},
 	{
 		version: "v0.33.0",
-		title: "Online tournaments",
+		title: "Онлайн-турниры",
 		items: [
-			"Added online tournaments.",
-			"Added tournament grids and rounds.",
-			"Added online tournaments on mobile.",
-			"Added tie-breaks.",
-			"Added breaks between rounds.",
-			"Improved tournament display.",
-			"Improved tournament stability.",
+			"Добавили онлайн-турниры.",
+			"Добавили турнирную сетку и раунды.",
+			"Добавили поддержку онлайн-турниров на мобильных устройствах.",
+			"Добавили тай-брейки.",
+			"Добавили перерывы между турами.",
+			"Улучшили отображение турниров.",
+			"Улучшили стабильность турнирной логики.",
 		],
 	},
 	{
 		version: "v0.25.0",
-		title: "Faster game start",
+		title: "Быстрый старт игры",
 		items: [
-			"Made starting a game simpler.",
-			"Removed the need to enter a name and choose an avatar before every game.",
-			"Names and avatars can now be assigned automatically.",
-			"Improved game controls on desktop and mobile.",
+			"Упростили старт игры.",
+			"Больше не нужно вводить имя и выбирать аватар перед каждой партией.",
+			"Имя и аватар теперь могут подставляться автоматически.",
+			"Улучшили кнопки управления во время партии на desktop и mobile.",
 		],
 	},
 	{
 		version: "v0.24.0",
-		title: "Bot games from custom positions",
+		title: "Игра с ботом из позиции",
 		items: [
-			"Improved bot games.",
-			"Added the ability to play against the bot from a chosen position.",
-			"Fixed AI hint issues.",
-			"Fixed several game control issues.",
+			"Улучшили игру с ботом.",
+			"Добавили возможность играть с ботом из выбранной позиции.",
+			"Исправили ошибки в подсказках ИИ.",
+			"Исправили часть проблем в управлении партией.",
 		],
 	},
 	{
 		version: "v0.23.0",
-		title: "Move rollback",
+		title: "Откат хода",
 		items: [
-			"Added move rollback.",
-			"Added tooltips for game controls.",
-			"Improved in-game controls.",
+			"Добавили откат хода.",
+			"Добавили подсказки к кнопкам управления.",
+			"Улучшили управление во время партии.",
 		],
 	},
 	{
 		version: "v0.22.0",
-		title: "Languages and new board theme",
+		title: "Языки и новая тема доски",
 		items: [
-			"Added multiple language support.",
-			"Added the Legends of Dagestan board and pieces theme.",
-			"Improved the mobile version.",
-			"Improved buttons and screens.",
-			"Improved SEO pages.",
-			"Fixed mobile page refresh behavior.",
-			"Fixed in-app navigation.",
+			"Добавили поддержку нескольких языков.",
+			"Добавили тему доски и фигур Legends of Dagestan.",
+			"Улучшили мобильную версию.",
+			"Улучшили внешний вид кнопок и экранов.",
+			"Улучшили SEO-страницы.",
+			"Исправили обновление страницы на мобильной версии.",
+			"Исправили навигацию внутри приложения.",
 		],
 	},
 	{
 		version: "v0.12.0",
-		title: "AI hints",
+		title: "AI-подсказки",
 		items: [
-			"Added AI hints during the game.",
-			"Added a move hint arrow.",
-			"Added onboarding for AI hints.",
-			"AI hints are now shown only for your color.",
-			"Limited AI hints to suitable game types.",
-			"Added in-game notifications.",
-			"Improved button styling on desktop and mobile.",
+			"Добавили подсказки ИИ во время партии.",
+			"Добавили стрелку для подсказки хода.",
+			"Добавили onboarding для AI hints.",
+			"Подсказки ИИ теперь показываются только для вашего цвета.",
+			"Ограничили AI hints для подходящих типов игр.",
+			"Добавили уведомления в управлении партией.",
+			"Улучшили визуальный стиль кнопок на desktop и mobile.",
 		],
 	},
 	{
 		version: "v0.11.1",
-		title: "Stability fixes",
+		title: "Исправления стабильности",
 		items: [
-			"Fixed leaving the waiting screen.",
-			"Fixed restoring bot games after page reload.",
-			"Added keyboard control for move history.",
+			"Исправили выход с экрана ожидания.",
+			"Исправили восстановление партии с ботом после перезагрузки страницы.",
+			"Добавили управление историей ходов с клавиатуры.",
 		],
 	},
 	{
 		version: "v0.10.4",
-		title: "Bot mode",
+		title: "Игра с ботом",
 		items: [
-			"Added bot games.",
-			"Added bot game modes.",
-			"Added a create game button.",
-			"Improved the room creation screen.",
-			"Fixed pawn promotion in bot games.",
-			"Fixed castling in bot games.",
-			"Improved time selection when creating a game.",
+			"Добавили игру с ботом.",
+			"Добавили режимы игры с ботом.",
+			"Добавили кнопку создания игры.",
+			"Улучшили экран создания комнаты.",
+			"Исправили превращение пешки в партиях с ботом.",
+			"Исправили рокировку в партиях с ботом.",
+			"Улучшили выбор времени при создании игры.",
 		],
 	},
 	{
 		version: "v0.9.0",
-		title: "Tournaments",
+		title: "Турниры",
 		items: [
-			"Added tournaments.",
-			"Added tournament creation.",
-			"Added participants, groups, and rounds.",
-			"Added tournament completion.",
-			"Fixed tournament generation.",
-			"Added tournaments to the main app.",
+			"Добавили турниры.",
+			"Добавили создание турнира.",
+			"Добавили участников, группы и раунды.",
+			"Добавили завершение турнира.",
+			"Исправили формирование турнира.",
+			"Добавили турниры в основное приложение.",
 		],
 	},
 	{
 		version: "v0.8.0",
-		title: "Quick play",
+		title: "Быстрая игра",
 		items: [
-			"Added quick play.",
-			"Find a random opponent faster.",
-			"Added quick play on mobile.",
-			"Improved the game connection screen.",
-			"Added player game count in the admin area.",
+			"Добавили быструю игру.",
+			"Теперь можно быстрее найти случайного соперника.",
+			"Добавили быструю игру на мобильной версии.",
+			"Улучшили экран подключения к партии.",
+			"Добавили статистику по количеству партий игроков в админке.",
 		],
 	},
 	{
 		version: "v0.7.2",
-		title: "Profiles and account verification",
+		title: "Профили и подтверждение аккаунта",
 		items: [
-			"Added email verification.",
-			"Improved sign up and login.",
-			"Added player profiles.",
-			"Added chessboard appearance settings.",
-			"Improved mobile profiles.",
-			"Added an admin area.",
-			"Added new website pages.",
+			"Добавили подтверждение email.",
+			"Улучшили регистрацию и вход.",
+			"Добавили профиль игрока.",
+			"Добавили настройку внешнего вида шахматной доски.",
+			"Улучшили мобильный профиль.",
+			"Добавили админ-раздел.",
+			"Добавили новые страницы сайта.",
 		],
 	},
 	{
 		version: "v0.6.0",
-		title: "Accounts and saved games",
+		title: "Аккаунты и сохранение партий",
 		items: [
-			"Added player accounts.",
-			"Added saved games.",
-			"Added interactive move history.",
-			"Added display of recently captured pieces.",
-			"Improved support for small screens.",
-			"Improved mobile player support.",
+			"Добавили аккаунты игроков.",
+			"Добавили сохранение партий.",
+			"Добавили интерактивную историю ходов.",
+			"Добавили отображение последних взятых фигур.",
+			"Улучшили адаптацию под маленькие экраны.",
+			"Улучшили поддержку мобильных игроков.",
 		],
 	},
 	{
 		version: "v0.5.7",
-		title: "First public game experience",
+		title: "Первый публичный игровой опыт",
 		items: [
-			"Added the main online chess game.",
-			"Added game rooms by link.",
-			"Added player connection through live rooms.",
-			"Added game recovery after reconnecting.",
-			"Added timers.",
-			"Added move history.",
-			"Added captured pieces.",
-			"Added player names and avatars.",
-			"Added the waiting screen.",
-			"Added shareable game links.",
-			"Added opponent cursor display.",
-			"Added draw by threefold repetition.",
-			"Added draw by insufficient material.",
-			"Added custom position games.",
-			"Added mobile version.",
+			"Добавили основную онлайн-игру.",
+			"Добавили комнаты для игры по ссылке.",
+			"Добавили подключение игроков через игровые комнаты.",
+			"Добавили восстановление партии после переподключения.",
+			"Добавили таймеры.",
+			"Добавили историю ходов.",
+			"Добавили отображение взятых фигур.",
+			"Добавили имена и аватары игроков.",
+			"Добавили экран ожидания соперника.",
+			"Добавили ссылки для приглашения в партию.",
+			"Добавили отображение курсора соперника.",
+			"Добавили ничью по троекратному повторению.",
+			"Добавили ничью при недостаточном материале.",
+			"Добавили игры из своей позиции.",
+			"Добавили мобильную версию.",
 		],
 	},
 ];
 ---
 
 <Layout
-	lang="en"
-	title="Release Notes | Chesson"
-	description="See what is new in each Chesson release: game analysis, online tournaments, AI hints, bot games, profiles, and more."
+	lang="ru"
+	title="История обновлений | Chesson"
+	description="Что нового в Chesson: анализ партий, онлайн-турниры, AI-подсказки, игра с ботом, профили и другие обновления."
 	canonicalUrl="https://chesson.me/release-notes/"
 	ogImage="https://chesson.me/og.png"
-	locale="en_US"
-	alternates={[
-		{ lang: "en", url: "https://chesson.me/release-notes/" },
-		{ lang: "ru", url: "https://chesson.me/ru/release-notes/" },
-		{ lang: "x-default", url: "https://chesson.me/release-notes/" },
-	]}
+	locale="ru_RU"
 >
 	<main class="min-h-screen bg-[#070707] text-white">
 		<header class="border-b border-white/10">
@@ -223,17 +218,17 @@ const releases = [
 					<img src="/chesson-logo.svg" alt="Chesson" class="h-8 w-auto" />
 				</a>
 				<nav class="flex items-center gap-4 text-sm text-white/65">
-					<a href="/ru/release-notes/" class="hover:text-white">RU</a>
+					<a href="/en/release-notes/" class="hover:text-white">EN</a>
 					<a href="https://t.me/chessonme" class="hover:text-white" target="_blank" rel="noopener noreferrer">Telegram</a>
 				</nav>
 			</div>
 		</header>
 
 		<section class="mx-auto w-[calc(100%-2rem)] max-w-5xl py-14 sm:py-20">
-			<p class="text-sm font-semibold uppercase tracking-[0.18em] text-white/50">Chesson updates</p>
-			<h1 class="mt-4 text-4xl font-bold leading-tight sm:text-5xl">Release notes</h1>
+			<p class="text-sm font-semibold uppercase tracking-[0.18em] text-white/50">Обновления Chesson</p>
+			<h1 class="mt-4 text-4xl font-bold leading-tight sm:text-5xl">История обновлений</h1>
 			<p class="mt-5 max-w-2xl text-lg leading-relaxed text-white/70">
-				A simple history of what changed in Chesson: new features, improvements, and fixes.
+				Коротко о том, что появилось в Chesson: новые возможности, улучшения и исправления.
 			</p>
 		</section>
 

@@ -1,0 +1,10 @@
+---
+import BotGamePage from '../../../components/BotGamePage.astro';
+import { BOT_GAME_EN_SLUGS } from '../../../data/botGame';
+
+export function getStaticPaths() {
+  return BOT_GAME_EN_SLUGS.map((botSlug) => ({ params: { botSlug } }));
+}
+---
+
+<BotGamePage lang="en" />

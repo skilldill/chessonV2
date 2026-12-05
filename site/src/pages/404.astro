@@ -1,12 +1,12 @@
 ---
 import SiteSnow from '../components/SiteSnow.astro';
 
-const title = '404 — Page Not Found | Chesson';
-const description = 'The page you are looking for does not exist. Start a chess game or return to the home page.';
+const title = '404 — Страница не найдена | Chesson';
+const description = 'Запустите новую партию или вернитесь на главную страницу Chesson.';
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -22,7 +22,7 @@ const description = 'The page you are looking for does not exist. Start a chess 
       <div class="ambient ambient-two"></div>
 
       <header class="page-header">
-        <a href="/" class="brand-link" aria-label="Chesson home">
+        <a href="/" class="brand-link" aria-label="Главная Chesson">
           <img src="/chesson-logo.svg" alt="Chesson" class="brand-logo" />
         </a>
       </header>
@@ -37,8 +37,8 @@ const description = 'The page you are looking for does not exist. Start a chess 
 
           <div class="actions">
             <button id="create-room-btn" class="btn btn-primary" type="button">Создать игру</button>
-            <a class="btn btn-secondary" href="/ru/">На главную</a>
-            <a class="btn btn-ghost" href="/">EN Home</a>
+            <a class="btn btn-secondary" href="/">На главную</a>
+            <a class="btn btn-ghost" href="/en/" lang="en">EN Home</a>
           </div>
 
           <p class="hint">В 1 клик: создать игру -> поделиться ссылкой</p>

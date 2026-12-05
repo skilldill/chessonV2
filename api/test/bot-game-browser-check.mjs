@@ -6,7 +6,8 @@ const apiOrigin = process.env.TEST_API_ORIGIN || 'http://127.0.0.1:4000';
 const site = process.env.TEST_SITE_ORIGIN || 'http://127.0.0.1:4321';
 const ru = ['shahmaty_online_s_botom', 'igrat_v_shahmaty_s_botom', 'shahmaty_s_kompyuterom', 'igrat_v_shahmaty_s_kompyuterom_online', 'shahmaty_s_botom_bez_registratsii'];
 const en = ['play_chess_with_a_bot', 'chess_online_with_a_bot', 'play_chess_against_computer', 'chess_vs_computer', 'chess_with_a_bot_no_signup'];
-const canonical = { ru: 'https://chesson.me/ru/play-chess-with-bot/', en: 'https://chesson.me/play-chess-with-bot/' };
+const canonical = { ru: 'https://chesson.me/play-chess-with-bot/', en: 'https://chesson.me/en/play-chess-with-bot/' };
+const aliasPath = (lang, alias) => (lang === 'en' ? '/en/' : '/') + alias + '/';
 const browser = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
     headless: true,
@@ -33,7 +34,7 @@ async function waitForBotGame(page, color) {
 try {
     const sitemap = await readFile(new URL('../../site/dist/sitemap-0.xml', import.meta.url), 'utf8');
     for (const [lang, aliases] of Object.entries({ ru, en })) {
-        for (const path of [new URL(canonical[lang]).pathname, ...aliases.map((alias) => '/' + alias + '/')]) {
+        for (const path of [new URL(canonical[lang]).pathname, ...aliases.map((alias) => aliasPath(lang, alias))]) {
             const response = await fetch(site + path);
             assert.equal(response.status, 200, path);
             const html = await response.text();
@@ -89,7 +90,7 @@ try {
             page.on('request', (request) => {
                 if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/rooms') posts.push(request.postDataJSON());
             });
-            await page.goto(site + '/' + (lang === 'ru' ? ru[0] : en[0]) + '/');
+            await page.goto(site + aliasPath(lang, lang === 'ru' ? ru[0] : en[0]));
             assert.equal(await page.locator('html').getAttribute('lang'), lang);
             assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), canonical[lang]);
             assert.equal(await page.locator('link[hreflang=ru]').getAttribute('href'), canonical.ru);

@@ -17,13 +17,11 @@ type MobilePrimaryFeatureButtonProps = {
 };
 
 export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon, onClick, to, disabled, featuredBadge, actionLabel }: MobilePrimaryFeatureButtonProps) {
-  const isRose = tone === "rose";
-  const className = `group relative flex h-full min-h-[128px] w-full flex-col overflow-hidden rounded-lg border p-4 text-left text-white transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${featuredBadge ? "labs-featured-card" : ""} ${primaryToneCardClass(tone)} ${
+  const className = `winter-card group flex h-full min-h-[128px] w-full flex-col p-4 text-left text-white motion-safe:transition motion-safe:active:scale-[0.98] ${featuredBadge ? "labs-featured-card" : ""} ${
     disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
   }`;
   const content = (
     <>
-      <div className={`absolute inset-0 opacity-35 ${primaryToneOverlayClass(tone)}`} />
       {featuredBadge ? (
         <span className="labs-new-badge absolute right-3 top-3 rounded-full border border-fuchsia-300/50 bg-fuchsia-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-white shadow-[0_0_20px_rgba(217,70,239,0.65)]">
           {featuredBadge}
@@ -31,28 +29,28 @@ export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon
       ) : null}
       <div className="relative flex flex-1 items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
-          <HomeIconBadge tone={isRose ? "rose" : tone}>{icon}</HomeIconBadge>
+          <HomeIconBadge>{icon}</HomeIconBadge>
           <div className="min-w-0">
             <p className="m-0 p-0 text-left text-xl font-bold leading-tight">{title}</p>
             <p className="m-0 mt-1.5 text-left text-sm text-white/75">{subtitle}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {badges.map((badge) => (
-                <HomeBadge key={badge} tone={tone}>{badge}</HomeBadge>
+                <HomeBadge key={badge}>{badge}</HomeBadge>
               ))}
             </div>
           </div>
         </div>
-        <ArrowIcon className="mt-auto h-7 w-7 shrink-0 text-white/85 transition group-hover:translate-x-1" />
+        <ArrowIcon className="mt-auto h-7 w-7 shrink-0 text-white/85 motion-safe:transition motion-safe:group-hover:translate-x-1" />
       </div>
       {actionLabel && <span className="relative mt-4 block text-sm font-semibold">{actionLabel}</span>}
     </>
   );
 
   if (to) {
-    return <Link to={to} className={className}>{content}</Link>;
+    return <Link to={to} className={className} data-tone={tone}>{content}</Link>;
   }
 
-  return <button type="button" onClick={onClick} disabled={disabled} className={className}>{content}</button>;
+  return <button type="button" onClick={onClick} disabled={disabled} className={className} data-tone={tone}>{content}</button>;
 }
 
 export function MobileModeCard({
@@ -78,125 +76,53 @@ export function MobileModeCard({
     <>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <HomeIconBadge tone={tone}>{icon}</HomeIconBadge>
+          <HomeIconBadge>{icon}</HomeIconBadge>
           <div>
             <h2 className="m-0 text-[21px] font-bold leading-tight text-white">{title}</h2>
             <div className="mt-3 flex flex-col gap-2">
               {features.map((feature) => (
                 <div key={feature} className="flex items-center gap-2.5 text-sm text-white/75">
-                  <FeatureDot className={toneTextClass(tone)} />
+                  <span className="winter-card-dot h-1.5 w-1.5 shrink-0 rounded-full" aria-hidden="true" />
                   <span>{feature}</span>
                 </div>
               ))}
             </div>
           </div>
         </div>
-        <ArrowIcon className="mt-auto h-6 w-6 shrink-0 text-white/85 transition group-hover:translate-x-1" />
+        <ArrowIcon className="mt-auto h-6 w-6 shrink-0 text-white/85 motion-safe:transition motion-safe:group-hover:translate-x-1" />
       </div>
       <div className="relative mt-4 flex flex-wrap gap-2 pl-[56px]">
         {badges.map((badge) => (
-          <HomeBadge key={badge} tone={tone}>{badge}</HomeBadge>
+          <HomeBadge key={badge}>{badge}</HomeBadge>
         ))}
       </div>
     </>
   );
-  const className = `group w-full rounded-xl border p-4 text-left transition active:scale-[0.98] ${toneCardClass(tone)} ${
+  const className = `winter-card group w-full p-4 text-left motion-safe:transition motion-safe:active:scale-[0.98] ${
     disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
   }`;
 
   if (to) {
-    return <Link to={to} className={className}>{content}</Link>;
+    return <Link to={to} className={className} data-tone={tone}>{content}</Link>;
   }
 
-  return <button type="button" onClick={onClick} disabled={disabled} className={className}>{content}</button>;
+  return <button type="button" onClick={onClick} disabled={disabled} className={className} data-tone={tone}>{content}</button>;
 }
 
-function HomeIconBadge({ tone, children }: { tone: MobileHomeTone; children: ReactNode }) {
+function HomeIconBadge({ children }: { children: ReactNode }) {
   return (
-    <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border ${toneBadgeClass(tone)}`}>
+    <div className="winter-card-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
       {children}
     </div>
   );
 }
 
-function HomeBadge({ children, tone = "purple" }: { children: ReactNode; tone?: MobileHomeTone }) {
+function HomeBadge({ children }: { children: ReactNode }) {
   return (
-    <span className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${tonePillClass(tone)}`}>
+    <span className="winter-card-badge rounded-lg px-3 py-1.5 text-xs font-semibold">
       {children}
     </span>
   );
-}
-
-function toneCardClass(tone: MobileHomeTone) {
-  const classes: Record<MobileHomeTone, string> = {
-    purple: "border-[#6D5DF6]/50 bg-[#130F2B] hover:border-[#8B7CFF]/80",
-    green: "border-emerald-500/30 bg-emerald-950/20 hover:border-emerald-400/60",
-    blue: "border-sky-500/30 bg-sky-950/20 hover:border-sky-400/60",
-    yellow: "border-yellow-500/30 bg-yellow-950/20 hover:border-yellow-400/60",
-    rose: "border-rose-500/40 bg-rose-950/20 hover:border-rose-400/70",
-  };
-
-  return classes[tone];
-}
-
-function primaryToneCardClass(tone: MobileHomeTone) {
-  const classes: Record<MobileHomeTone, string> = {
-    purple: "border-[#6D5DF6]/70 bg-[#140F35] hover:border-[#8B7CFF]",
-    green: toneCardClass("green"),
-    blue: toneCardClass("blue"),
-    yellow: toneCardClass("yellow"),
-    rose: "border-[#BE185D]/70 bg-[#2A0D24] hover:border-[#F472B6]",
-  };
-
-  return classes[tone];
-}
-
-function primaryToneOverlayClass(tone: MobileHomeTone) {
-  const classes: Record<MobileHomeTone, string> = {
-    purple: "[background:linear-gradient(90deg,rgba(79,57,246,0.4),rgba(8,10,18,0.2)),linear-gradient(135deg,transparent_0%,transparent_62%,rgba(255,255,255,0.06)_62%,rgba(255,255,255,0.06)_100%)]",
-    green: "[background:linear-gradient(90deg,rgba(16,185,129,0.26),rgba(8,10,18,0.08)),linear-gradient(135deg,transparent_0%,transparent_62%,rgba(255,255,255,0.05)_62%,rgba(255,255,255,0.05)_100%)]",
-    blue: "[background:linear-gradient(90deg,rgba(14,165,233,0.25),rgba(8,10,18,0.08)),linear-gradient(135deg,transparent_0%,transparent_62%,rgba(255,255,255,0.05)_62%,rgba(255,255,255,0.05)_100%)]",
-    yellow: "[background:linear-gradient(90deg,rgba(234,179,8,0.22),rgba(8,10,18,0.08)),linear-gradient(135deg,transparent_0%,transparent_62%,rgba(255,255,255,0.05)_62%,rgba(255,255,255,0.05)_100%)]",
-    rose: "[background:linear-gradient(90deg,rgba(190,24,93,0.45),rgba(79,57,246,0.18)),linear-gradient(135deg,transparent_0%,transparent_62%,rgba(255,255,255,0.06)_62%,rgba(255,255,255,0.06)_100%)]",
-  };
-
-  return classes[tone];
-}
-
-function toneBadgeClass(tone: MobileHomeTone) {
-  const classes: Record<MobileHomeTone, string> = {
-    purple: "border-[#8B7CFF]/50 bg-[#4F39F6]/25 text-[#C9C2FF]",
-    green: "border-emerald-400/35 bg-emerald-500/15 text-emerald-300",
-    blue: "border-sky-400/35 bg-sky-500/15 text-sky-300",
-    yellow: "border-yellow-400/35 bg-yellow-500/15 text-yellow-300",
-    rose: "border-rose-400/40 bg-rose-500/18 text-rose-200",
-  };
-
-  return classes[tone];
-}
-
-function tonePillClass(tone: MobileHomeTone) {
-  const classes: Record<MobileHomeTone, string> = {
-    purple: "bg-white/8 text-white/85",
-    green: "bg-emerald-500/12 text-emerald-100",
-    blue: "bg-sky-500/12 text-sky-100",
-    yellow: "bg-yellow-500/12 text-yellow-100",
-    rose: "bg-rose-500/14 text-rose-100",
-  };
-
-  return classes[tone];
-}
-
-function toneTextClass(tone: MobileHomeTone) {
-  const classes: Record<MobileHomeTone, string> = {
-    purple: "text-[#9B8DFF]",
-    green: "text-emerald-300",
-    blue: "text-sky-300",
-    yellow: "text-yellow-300",
-    rose: "text-rose-300",
-  };
-
-  return classes[tone];
 }
 
 export function LightningIcon() {
@@ -263,8 +189,4 @@ function ArrowIcon({ className }: { className: string }) {
       <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
-}
-
-function FeatureDot({ className }: { className: string }) {
-  return <span className={`h-1.5 w-1.5 shrink-0 rounded-full bg-current ${className}`} aria-hidden="true" />;
 }

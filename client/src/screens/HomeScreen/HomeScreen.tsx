@@ -212,7 +212,7 @@ function HomePrimaryCard({
     <>
       <div className="relative flex h-full flex-col justify-between gap-6">
         <div className="flex items-start gap-5">
-          <HomeIconBadge tone={tone}>{icon}</HomeIconBadge>
+          <HomeIconBadge>{icon}</HomeIconBadge>
           <div className="min-w-0">
             <h2 className="text-2xl font-bold leading-tight text-white min-[1180px]:text-3xl">{title}</h2>
             <p className="mt-3 text-base text-white/75">{subtitle}</p>
@@ -224,19 +224,19 @@ function HomePrimaryCard({
           </div>
         </div>
         <span className="flex items-center justify-between gap-4 font-semibold">
-          {actionLabel}<ArrowIcon className="h-6 w-6 shrink-0 text-white/85 transition group-hover:translate-x-1" />
+          {actionLabel}<ArrowIcon className="h-6 w-6 shrink-0 text-white/85 motion-safe:transition motion-safe:group-hover:translate-x-1" />
         </span>
       </div>
     </>
   );
 
-  const className = `group relative min-h-[230px] overflow-hidden rounded-lg border p-6 text-left transition active:scale-[0.995] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-60 ${toneCardClass(tone)}`;
+  const className = "winter-card group min-h-[230px] p-6 text-left motion-safe:transition motion-safe:active:scale-[0.995] disabled:cursor-not-allowed disabled:opacity-60";
 
   if (to) {
-    return <Link to={to} className={className}>{content}</Link>;
+    return <Link to={to} className={className} data-tone={tone}>{content}</Link>;
   }
 
-  return <button type="button" onClick={onClick} disabled={disabled} className={className}>{content}</button>;
+  return <button type="button" onClick={onClick} disabled={disabled} className={className} data-tone={tone}>{content}</button>;
 }
 
 function HomeModeCard({
@@ -267,12 +267,12 @@ function HomeModeCard({
           {featuredBadge}
         </span>
       ) : null}
-      <HomeIconBadge tone={tone}>{icon}</HomeIconBadge>
+      <HomeIconBadge>{icon}</HomeIconBadge>
       <h2 className="mt-7 text-2xl font-bold text-white">{title}</h2>
       <div className="mt-6 flex flex-col gap-3">
         {features.map((feature) => (
           <div key={feature} className="flex items-center gap-3 text-base text-white/75">
-            <FeatureDot className={toneTextClass(tone)} />
+            <span className="winter-card-dot h-1.5 w-1.5 shrink-0 rounded-full" aria-hidden="true" />
             <span>{feature}</span>
           </div>
         ))}
@@ -280,97 +280,49 @@ function HomeModeCard({
       <div className="mt-auto flex items-end justify-between gap-4 pt-8">
         <div className="flex flex-wrap gap-2">
           {badges.map((badge) => (
-            <HomeBadge key={badge} tone={tone}>
+            <HomeBadge key={badge}>
               {badge}
             </HomeBadge>
           ))}
         </div>
-        <ArrowIcon className="h-7 w-7 shrink-0 text-white/85 transition group-hover:translate-x-1" />
+        <ArrowIcon className="h-7 w-7 shrink-0 text-white/85 motion-safe:transition motion-safe:group-hover:translate-x-1" />
       </div>
     </>
   );
 
-  const className = `group relative flex min-h-[300px] flex-col overflow-hidden rounded-xl border p-7 text-left transition active:scale-[0.995] min-[900px]:min-h-[340px] ${featuredBadge ? "labs-featured-card" : ""} ${toneCardClass(tone)} ${
+  const className = `winter-card group flex min-h-[300px] flex-col p-7 text-left motion-safe:transition motion-safe:active:scale-[0.995] min-[900px]:min-h-[340px] ${featuredBadge ? "labs-featured-card" : ""} ${
     disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
   }`;
 
   if (to) {
     return (
-      <Link to={to} className={className}>
+      <Link to={to} className={className} data-tone={tone}>
         {content}
       </Link>
     );
   }
 
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={className}>
+    <button type="button" onClick={onClick} disabled={disabled} className={className} data-tone={tone}>
       {content}
     </button>
   );
 }
 
-function HomeIconBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
+function HomeIconBadge({ children }: { children: ReactNode }) {
   return (
-    <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-full border ${toneBadgeClass(tone)}`}>
+    <div className="winter-card-icon flex h-16 w-16 shrink-0 items-center justify-center rounded-full">
       {children}
     </div>
   );
 }
 
-function HomeBadge({ children, tone = "purple" }: { children: ReactNode; tone?: Tone }) {
+function HomeBadge({ children }: { children: ReactNode }) {
   return (
-    <span className={`rounded-lg px-4 py-2 text-sm font-semibold ${tonePillClass(tone)}`}>
+    <span className="winter-card-badge rounded-lg px-4 py-2 text-sm font-semibold">
       {children}
     </span>
   );
-}
-
-function toneCardClass(tone: Tone) {
-  const classes: Record<Tone, string> = {
-    purple: "border-[#6D5DF6]/50 bg-[#130F2B] hover:border-[#8B7CFF]/80",
-    green: "border-emerald-500/30 bg-emerald-950/20 hover:border-emerald-400/60",
-    blue: "border-sky-500/30 bg-sky-950/20 hover:border-sky-400/60",
-    yellow: "border-yellow-500/30 bg-yellow-950/20 hover:border-yellow-400/60",
-    rose: "border-rose-500/40 bg-rose-950/20 hover:border-rose-400/70",
-  };
-
-  return classes[tone];
-}
-
-function toneBadgeClass(tone: Tone) {
-  const classes: Record<Tone, string> = {
-    purple: "border-[#8B7CFF]/50 bg-[#4F39F6]/25 text-[#C9C2FF]",
-    green: "border-emerald-400/35 bg-emerald-500/15 text-emerald-300",
-    blue: "border-sky-400/35 bg-sky-500/15 text-sky-300",
-    yellow: "border-yellow-400/35 bg-yellow-500/15 text-yellow-300",
-    rose: "border-rose-400/40 bg-rose-500/18 text-rose-200",
-  };
-
-  return classes[tone];
-}
-
-function tonePillClass(tone: Tone) {
-  const classes: Record<Tone, string> = {
-    purple: "bg-white/8 text-white/85",
-    green: "bg-emerald-500/12 text-emerald-100",
-    blue: "bg-sky-500/12 text-sky-100",
-    yellow: "bg-yellow-500/12 text-yellow-100",
-    rose: "bg-rose-500/14 text-rose-100",
-  };
-
-  return classes[tone];
-}
-
-function toneTextClass(tone: Tone) {
-  const classes: Record<Tone, string> = {
-    purple: "text-[#9B8DFF]",
-    green: "text-emerald-300",
-    blue: "text-sky-300",
-    yellow: "text-yellow-300",
-    rose: "text-rose-300",
-  };
-
-  return classes[tone];
 }
 
 function LightningIcon() {
@@ -428,8 +380,4 @@ function ArrowIcon({ className }: { className: string }) {
       <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
-}
-
-function FeatureDot({ className }: { className: string }) {
-  return <span className={`h-1.5 w-1.5 shrink-0 rounded-full bg-current ${className}`} aria-hidden="true" />;
 }

@@ -1,5 +1,5 @@
-export const FRIEND_GAME_CANONICAL = 'https://chesson.me/ru/play-chess-with-friends-link/';
-export const FRIEND_GAME_EN_CANONICAL = 'https://chesson.me/play-chess-with-friends-link/';
+export const FRIEND_GAME_CANONICAL = 'https://chesson.me/play-chess-with-friends-link/';
+export const FRIEND_GAME_EN_CANONICAL = 'https://chesson.me/en/play-chess-with-friends-link/';
 export type FriendGameLanguage = 'ru' | 'en';
 
 export const FRIEND_GAME_SLUGS = [
@@ -40,7 +40,7 @@ export const FRIEND_GAME_TRANSLATIONS = {
   ru: {
     canonical: FRIEND_GAME_CANONICAL,
     locale: 'ru_RU',
-    homeHref: '/ru/',
+    homeHref: '/',
     title: 'Играть в шахматы онлайн с другом по ссылке бесплатно | Chesson',
     description: 'Играйте в шахматы онлайн с другом по ссылке бесплатно и без регистрации. Выберите время партии и пригласите друга с телефона или компьютера.',
     heading: ['Шахматы онлайн', 'с другом по ссылке'],
@@ -72,7 +72,7 @@ export const FRIEND_GAME_TRANSLATIONS = {
   en: {
     canonical: FRIEND_GAME_EN_CANONICAL,
     locale: 'en_US',
-    homeHref: '/',
+    homeHref: '/en/',
     title: 'Play Chess Online with a Friend by Link for Free | Chesson',
     description: 'Play chess online with a friend for free, no sign-up required. Choose your time control, create a room and share the link to play on desktop or mobile.',
     heading: ['Play chess online', 'with a friend'],

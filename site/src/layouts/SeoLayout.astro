@@ -1,6 +1,7 @@
 ---
 import "../styles/global.css";
 import SiteSnow from "../components/SiteSnow.astro";
+import { getPageAlternates } from "../data/localizedRoutes";
 
 type Breadcrumb = {
   name: string;
@@ -21,7 +22,6 @@ const {
   breadcrumbs = [],
   faq = [],
   ogImage = "https://chesson.me/og.png",
-  alternates = [],
 } = Astro.props as {
   lang: string;
   title: string;
@@ -31,8 +31,9 @@ const {
   breadcrumbs?: Breadcrumb[];
   faq?: FaqItem[];
   ogImage?: string;
-  alternates?: { lang: string; url: string }[];
 };
+
+const alternates = getPageAlternates(canonicalUrl);
 
 const websiteJsonLd = JSON.stringify({
   "@context": "https://schema.org",
@@ -120,7 +121,7 @@ const faqJsonLd = JSON.stringify({
       <div class="ambient ambient-two"></div>
       <div class="ambient ambient-three"></div>
       <header class="seo-header">
-        <a href={lang === "ru" ? "/ru/" : "/"} class="brand-link" aria-label="Chesson home">
+        <a href={lang === "en" ? "/en/" : "/"} class="brand-link" aria-label={lang === "en" ? "Chesson home" : "Главная Chesson"}>
           <img src="/chesson-logo.svg" alt="Chesson" class="brand-logo" />
         </a>
       </header>

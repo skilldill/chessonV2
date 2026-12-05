@@ -2,134 +2,134 @@
 import SeoLayout from '../../layouts/SeoLayout.astro';
 import SeoPageLayout from '../../components/seo/SeoPageLayout.astro';
 
-const title = 'Chess Rules for Beginners (Quick Guide) | Chesson';
-const description = 'Learn chess rules for beginners: piece moves, check, checkmate, castling, and draws. Read the basics, then start an online game.';
+const title = 'Правила шахмат для начинающих кратко';
+const description = 'Краткие правила шахмат для начинающих: как ходят фигуры, цель игры, рокировка, шах и мат. После чтения сразу переходите к партии онлайн.';
 const canonicalUrl = 'https://chesson.me/chess-rules-for-beginners/';
 
 const breadcrumbs = [
-  { name: 'Home', url: 'https://chesson.me/' },
-  { name: 'Chess rules for beginners', url: canonicalUrl },
+  { name: 'Главная', url: 'https://chesson.me/' },
+  { name: 'Правила шахмат для начинающих', url: canonicalUrl },
 ];
 
 const faq = [
   {
-    question: 'What is the goal of chess?',
-    answer: 'The objective is to checkmate your opponent’s king, meaning the king is under attack and has no legal escape.',
+    question: 'Какая главная цель партии в шахматах?',
+    answer: 'Цель игры — поставить мат королю соперника, то есть создать положение, в котором король под шахом и не может защититься.',
   },
   {
-    question: 'Who moves first in chess?',
-    answer: 'White always moves first, then players alternate turns.',
+    question: 'Кто ходит первым в шахматах?',
+    answer: 'Первый ход всегда делают белые. Затем игроки ходят по очереди.',
   },
   {
-    question: 'Can a king move into check?',
-    answer: 'No. A king cannot move to a square controlled by an opponent’s piece.',
+    question: 'Можно ли ходить королем под шах?',
+    answer: 'Нет. Король не может переходить на поле, которое находится под атакой фигур соперника.',
   },
   {
-    question: 'What is castling?',
-    answer: 'Castling is a special move involving the king and rook to improve king safety and connect rooks.',
+    question: 'Что такое рокировка простыми словами?',
+    answer: 'Рокировка — специальный ход королем и ладьей за один ход, который помогает быстрее увести короля в безопасную зону.',
   },
   {
-    question: 'What is stalemate?',
-    answer: 'Stalemate is a draw where the player to move has no legal move but is not in check.',
+    question: 'Когда партия заканчивается вничью?',
+    answer: 'Ничья возможна при пате, повторении позиции, недостатке материала, соглашении игроков и в других стандартных случаях.',
   },
   {
-    question: 'How should beginners practice?',
-    answer: 'Use short study sessions: learn one rule, play a game, review a few mistakes, and repeat consistently.',
+    question: 'Где лучше тренироваться новичку?',
+    answer: 'Лучше сразу сочетать чтение правил и практику. После короткого изучения базовых ходов стоит сыграть несколько партий онлайн с друзьями.',
   },
 ];
 
 const hero = {
-  h1: 'Chess rules for beginners',
-  kicker: 'ChessOn • Learn then play',
+  h1: 'Правила шахмат для начинающих',
+  kicker: 'ChessOn • Быстрый учебный старт',
   summary:
-    'Understand core rules quickly, then apply them in a live game. A practical format for turning theory into confident board decisions.',
+    'Короткая база по правилам и сразу практика в живой партии. Этот формат помогает быстрее перейти от теории к уверенным решениям на доске.',
   primaryCta: { label: 'Create game', href: 'https://game.chesson.me/' },
   secondaryCta: { label: 'Play as guest', href: 'https://game.chesson.me/' },
   ghostCta: { label: 'Learn rules', href: '/chess-rules-for-beginners/' },
 };
 
 const valueProps = [
-  { title: 'Clear fundamentals', description: 'Piece movement, check, checkmate, castling, and draw states in one flow.' },
-  { title: 'Practice-ready format', description: 'Move from reading directly into live gameplay.' },
-  { title: 'Short and focused', description: 'Built for quick learning sessions with less cognitive overload.' },
-  { title: 'Beginner mistake awareness', description: 'Highlights common opening and tactical errors early.' },
-  { title: 'Link-based training fit', description: 'Easy to apply with a friend in immediate rematch cycles.' },
-  { title: 'Mobile-friendly access', description: 'Learn and play from desktop or phone with the same flow.' },
+  { title: 'Понятная база', description: 'Цель партии, ходы фигур, шах, мат и ничья без перегруза.' },
+  { title: 'Сразу к практике', description: 'После чтения можно тут же открыть матч и закрепить материал.' },
+  { title: 'Короткий формат', description: 'Легко пройти за одну сессию и не потерять концентрацию.' },
+  { title: 'Подходит взрослым и детям', description: 'Логичная структура помогает стартовать игрокам любого уровня.' },
+  { title: 'Фокус на ошибках новичков', description: 'Разбираем, что чаще всего ломает первые партии.' },
+  { title: 'Связка с игрой по ссылке', description: 'Удобно тренироваться с другом и сразу обсуждать ходы.' },
 ];
 
 const steps = [
-  { title: 'Review the basic rules', description: 'Understand goals, legal moves, and king safety.' },
-  { title: 'Play one short game', description: 'Apply the rule set in a real board context.' },
-  { title: 'Review a few mistakes', description: 'Identify one tactical and one positional issue.' },
-  { title: 'Run the rematch', description: 'Test corrections immediately in the next game.' },
+  { title: 'Разберите базовые ходы', description: 'Освойте движение фигур и цель игры.' },
+  { title: 'Сыграйте короткий матч', description: 'Примените правила в реальной позиции.' },
+  { title: 'Отметьте 2-3 ошибки', description: 'Посмотрите, где потеряли темп или фигуру.' },
+  { title: 'Сыграйте снова', description: 'Закрепите выводы в следующей партии.' },
 ];
 
 const useCases = [
-  { title: 'First game from zero', description: 'A practical start for complete beginners.' },
-  { title: 'Teach a friend live', description: 'Explain core rules while playing together online.' },
-  { title: 'Quick fundamentals refresh', description: 'Revisit basics before a focused game session.' },
+  { title: 'Первая партия с нуля', description: 'Подходит, если вы никогда раньше не играли.' },
+  { title: 'Обучение друга', description: 'Можно объяснять правила прямо в живом матче.' },
+  { title: 'Быстрое повторение', description: 'Освежить базу перед серией дружеских игр.' },
 ];
 
 const internalLinks = [
-  { title: 'Play chess online for free', description: 'Apply beginner rules directly in live games.', href: '/play-chess-online-free/' },
-  { title: 'Play with friends by link', description: 'Fast invite format for guided practice sessions.', href: '/play-chess-with-friends-link/' },
-  { title: 'Правила шахмат для начинающих (RU)', description: 'Russian version for bilingual learners.', href: '/ru/chess-rules-for-beginners/' },
+  { title: 'Играть в шахматы онлайн бесплатно', description: 'Перейти к практике сразу после изучения правил.', href: '/play-chess-online-free/' },
+  { title: 'Играть с друзьями по ссылке', description: 'Удобный формат для тренировок и рематчей.', href: '/play-chess-with-friends-link/' },
+  { title: 'Chess rules for beginners (EN)', description: 'English version for bilingual training.', href: '/en/chess-rules-for-beginners/' },
 ];
 ---
 
 <SeoLayout
-  lang="en"
+  lang="ru"
   title={title}
   description={description}
   canonicalUrl={canonicalUrl}
-  locale="en_US"
+  locale="ru_RU"
   breadcrumbs={breadcrumbs}
   faq={faq}
 >
   <SeoPageLayout
     hero={hero}
-    valueTitle="What you get as a beginner"
+    valueTitle="Что вы получите на старте"
     valueProps={valueProps}
-    quickCallout="One click flow: create game -> share link"
-    trustTitle="Trust highlights"
-    trustPoints={['No installation', 'Works on mobile', 'Free to start']}
-    howTitle="How to learn effectively"
+    quickCallout="В 1 клик: создать игру -> поделиться ссылкой"
+    trustTitle="Блок доверия"
+    trustPoints={['Без установки', 'Работает на телефоне', 'Бесплатно']}
+    howTitle="Как учиться эффективно"
     steps={steps}
-    useCasesTitle="Use cases"
+    useCasesTitle="Сценарии использования"
     useCases={useCases}
     faqTitle="FAQ"
     faq={faq}
-    linksTitle="Read also"
+    linksTitle="Читайте также"
     links={internalLinks}
-    stickyTitle="Training game"
-    stickyText="Read one rule, play one game, review one mistake."
-    stickyCta={{ label: 'Create game', href: 'https://game.chesson.me/' }}
+    stickyTitle="Тренировочная партия"
+    stickyText="Сначала правило, затем живая игра и короткий разбор."
+    stickyCta={{ label: 'Создать игру', href: 'https://game.chesson.me/' }}
   >
     <section class="seo-section">
-      <h2>Build confidence through short learn-play cycles</h2>
+      <h2>Минимум теории, максимум закрепления</h2>
       <p>
-        Beginners often overestimate how much theory they need before their first useful game. In practice, a compact fundamentals set is enough:
-        legal moves, check/checkmate logic, castling conditions, and draw scenarios. Once these are clear, live games become the fastest learning
-        engine. You see patterns, notice tactical threats, and understand timing in context instead of trying to memorize everything abstractly.
+        Новичкам не нужен объемный учебник перед первой игрой. Ключевой прогресс появляется, когда базовые правила сразу проверяются на практике.
+        Достаточно понять, как ходят фигуры, что такое шах и мат, почему важна безопасность короля, а затем открыть матч и применить это на доске.
+        Такой темп помогает быстрее сформировать игровое мышление: вы не просто читаете термины, а связываете их с реальными позициями.
       </p>
       <p>
-        The most efficient path is repetition with intent. Study one concept, play immediately, then review one or two mistakes. This keeps training
-        light and sustainable while still improving board awareness. Over time, these short loops produce stronger results than long passive reading
-        sessions with no practical application.
+        Важный момент — короткие, но регулярные сессии. Одна 20-минутная партия с фокусом на развитии фигур приносит больше пользы, чем редкое
+        длинное чтение без практики. После каждой игры полезно разбирать один тактический промах и одно стратегическое решение. Этот небольшой
+        ритуал резко снижает количество повторяющихся ошибок и ускоряет рост уверенности.
       </p>
     </section>
 
     <section class="seo-section">
-      <h2>Common beginner leaks and fast fixes</h2>
+      <h2>Типичные ошибки и быстрые исправления</h2>
       <p>
-        A frequent early leak is overusing one piece in the opening while neglecting development. That hands center control to your opponent and
-        creates tactical vulnerabilities. A practical correction is a simple checklist: develop minor pieces, castle, connect rooks, then launch
-        active operations. This structure prevents many quick losses without requiring deep opening memorization.
+        Частая ошибка в дебюте — много раз ходить одной фигурой, оставляя остальные на исходных клетках. В итоге соперник быстрее захватывает
+        центр и получает инициативу. Более надежный порядок для начинающих: развить коней и слонов, сделать рокировку, подключить ладьи, и только
+        потом переходить к активной атаке. Эта последовательность проста, но хорошо защищает от ранних провалов.
       </p>
       <p>
-        Another major leak is moving too fast without a blunder check. Before each move, ask what your opponent threatens next and which of your
-        pieces would become loose. This short pause dramatically reduces one-move blunders. To apply the method right away, open
-        <a href="/play-chess-online-free/">a free online game</a> and test one correction target per match.
+        Еще одна проблема — ходы на автомате без проверки угроз. Перед каждым ходом задавайте короткий вопрос: «Что соперник может сделать в ответ
+        и что я оставляю без защиты?». Эта пауза на несколько секунд уменьшает число зевков и делает решения осмысленнее. Для продолжения практики
+        сразу переходите на страницу <a href="/play-chess-online-free/">бесплатной игры онлайн</a> и закрепляйте материал в живых партиях.
       </p>
     </section>
   </SeoPageLayout>

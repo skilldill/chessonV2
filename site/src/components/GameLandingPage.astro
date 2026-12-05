@@ -2,8 +2,8 @@
 import Layout from '../layouts/Layout.astro';
 import HeroBackdrop from './HeroBackdrop.astro';
 import GameLandingSettings from './GameLandingSettings.astro';
-import { FRIEND_GAME_CANONICAL, FRIEND_GAME_EN_CANONICAL, FRIEND_GAME_TRANSLATIONS, type FriendGameLanguage } from '../data/friendGame';
-import { BOT_GAME_CANONICAL, BOT_GAME_EN_CANONICAL, BOT_GAME_TRANSLATIONS } from '../data/botGame';
+import { FRIEND_GAME_TRANSLATIONS, type FriendGameLanguage } from '../data/friendGame';
+import { BOT_GAME_TRANSLATIONS } from '../data/botGame';
 
 interface Props {
   lang?: FriendGameLanguage;
@@ -11,8 +11,6 @@ interface Props {
 }
 const { lang = 'ru', mode = 'friend' } = Astro.props;
 const content = mode === 'bot' ? BOT_GAME_TRANSLATIONS[lang] : FRIEND_GAME_TRANSLATIONS[lang];
-const canonicalRu = mode === 'bot' ? BOT_GAME_CANONICAL : FRIEND_GAME_CANONICAL;
-const canonicalEn = mode === 'bot' ? BOT_GAME_EN_CANONICAL : FRIEND_GAME_EN_CANONICAL;
 
 const faqSchema = {
   '@context': 'https://schema.org',
@@ -32,11 +30,6 @@ const faqSchema = {
   canonicalUrl={content.canonical}
   ogImage="https://chesson.me/og.png"
   locale={content.locale}
-  alternates={[
-    { lang: 'ru', url: canonicalRu },
-    { lang: 'en', url: canonicalEn },
-    { lang: 'x-default', url: canonicalEn },
-  ]}
 >
   <main class="friend-page">
     <section class="friend-hero" aria-labelledby="friend-title">

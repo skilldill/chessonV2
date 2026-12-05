@@ -1,13 +1,13 @@
 ---
-import SeoLayout from '../../../layouts/SeoLayout.astro';
-import SeoPageLayout from '../../../components/seo/SeoPageLayout.astro';
+import SeoLayout from '../../layouts/SeoLayout.astro';
+import SeoPageLayout from '../../components/seo/SeoPageLayout.astro';
 
 const title = 'Онлайн шахматы без регистрации';
 const description = 'Играй в онлайн шахматы без регистрации: быстрое подключение по ссылке, бесплатно и без установки. Регистрация доступна по желанию.';
-const canonicalUrl = 'https://chesson.me/ru/online-chess-without-registration/';
+const canonicalUrl = 'https://chesson.me/online-chess-without-registration/';
 
 const breadcrumbs = [
-  { name: 'Главная', url: 'https://chesson.me/ru/' },
+  { name: 'Главная', url: 'https://chesson.me/' },
   { name: 'Онлайн шахматы без регистрации', url: canonicalUrl },
 ];
 
@@ -45,7 +45,7 @@ const hero = {
     'Запускайте партии сразу из браузера, без обязательного аккаунта и без установки. Регистрация остается только как дополнительная опция.',
   primaryCta: { label: 'Create game', href: 'https://game.chesson.me/' },
   secondaryCta: { label: 'Play as guest', href: 'https://game.chesson.me/' },
-  ghostCta: { label: 'Learn rules', href: '/ru/chess-rules-for-beginners/' },
+  ghostCta: { label: 'Learn rules', href: '/chess-rules-for-beginners/' },
 };
 
 const valueProps = [
@@ -71,9 +71,9 @@ const useCases = [
 ];
 
 const internalLinks = [
-  { title: 'Играть в шахматы онлайн бесплатно', description: 'Общий обзор бесплатного браузерного формата.', href: '/ru/play-chess-online-free/' },
-  { title: 'Играть с друзьями по ссылке', description: 'Подробно о friend-link сценарии без лишней логистики.', href: '/ru/play-chess-with-friends-link/' },
-  { title: 'Online chess without sign-up (EN)', description: 'English version for international players.', href: '/online-chess-without-signup/' },
+  { title: 'Играть в шахматы онлайн бесплатно', description: 'Общий обзор бесплатного браузерного формата.', href: '/play-chess-online-free/' },
+  { title: 'Играть с друзьями по ссылке', description: 'Подробно о friend-link сценарии без лишней логистики.', href: '/play-chess-with-friends-link/' },
+  { title: 'Online chess without sign-up (EN)', description: 'English version for international players.', href: '/en/online-chess-without-signup/' },
 ];
 ---
 
@@ -129,8 +129,8 @@ const internalLinks = [
       </p>
       <p>
         Если нужен следующий уровень структуры, откройте
-        <a href="/ru/chess-rules-for-beginners/">правила для начинающих</a> и применяйте по одному принципу за матч. Для режима постоянных
-        дружеских игр используйте <a href="/ru/play-chess-with-friends-link/">сценарий по ссылке</a>. Так вы сохраняете удобство «без
+        <a href="/chess-rules-for-beginners/">правила для начинающих</a> и применяйте по одному принципу за матч. Для режима постоянных
+        дружеских игр используйте <a href="/play-chess-with-friends-link/">сценарий по ссылке</a>. Так вы сохраняете удобство «без
         регистрации» и одновременно получаете системный рост качества игры.
       </p>
     </section>
