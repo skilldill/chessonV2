@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import SiteSnow from "../components/SiteSnow.astro";
 
 type Breadcrumb = {
   name: string;
@@ -125,6 +126,7 @@ const faqJsonLd = JSON.stringify({
       </header>
       <slot />
     </div>
+    <SiteSnow />
   </body>
 </html>
 

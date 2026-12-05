@@ -20,5 +20,22 @@ const { homeHref = '/', interactive = true } = Astro.props as {
 
 <style>
   .hero-scene { position: absolute; inset: 0; }
+  .hero-scene::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, #07070785, transparent 70%);
+  }
   .hero-scene-passive { pointer-events: none; }
+  .hero-model-credit {
+    position: absolute;
+    right: 12px;
+    bottom: 8px;
+    z-index: 20;
+    color: #c4ccd9;
+    font-size: 11px;
+    text-shadow: 0 1px 3px #070707;
+  }
+  .hero-model-credit a { text-decoration: underline; text-underline-offset: 2px; }
 </style>

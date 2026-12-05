@@ -1,0 +1,27 @@
+{
+  "name": "chessonV2",
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "site": "cd ./site && npm run dev",
+    "client": "cd ./client && npm run dev",
+    "mobile": "cd ./mobile && npm run dev",
+    "admin": "cd ./admin && npm run dev",
+    "shakhmaty": "cd ./shakhmaty && npm run dev",
+    "tournament": "cd ./tournament && npm run dev"
+  },
+  "dependencies": {
+    "@astrojs/react": "^4.3.1",
+    "@astrojs/sitemap": "^3.6.0",
+    "@react-three/drei": "^10.7.6",
+    "@react-three/fiber": "^9.3.0",
+    "@tailwindcss/vite": "^4.1.13",
+    "@types/react": "^19.1.13",
+    "@types/react-dom": "^19.1.9",
+    "astro": "^5.13.9",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "tailwindcss": "^4.1.13",
+    "three": "^0.180.0"
+  }
+}

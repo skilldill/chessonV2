@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import SiteSnow from '../components/SiteSnow.astro';
 
 const {
 	lang,
@@ -147,6 +148,7 @@ const breadcrumbSchema = {
 	<body>
 		<noscript><div><img src="https://mc.yandex.ru/watch/105020689" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
 		<slot />
+		<SiteSnow />
 		<div id="cookie-banner" class="cookie-banner" hidden>
 			<div class="cookie-content">
 				<p class="cookie-text">
