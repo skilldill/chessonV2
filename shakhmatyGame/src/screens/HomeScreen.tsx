@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import type { GameMode, GameState } from '../types/game'
 import { CreateGameDialog } from '../components/CreateGameDialog'
 import { Dialog } from '../components/Dialog'
+import { RotatingPieces } from '../components/RotatingPieces'
 import { fetchJSON } from '../lib/api'
 import { clearRoom, getSavedRoom } from '../lib/storage'
 import { isRoomId } from '../lib/game'
@@ -24,9 +25,9 @@ export function HomeScreen() {
     }).catch(() => { })
     return () => controller.abort()
   }, [])
-  return <main className="home-screen"><section className="home-content" aria-labelledby="home-title"><h1 id="home-title"><em>Шахматы</em> <span>онлайн</span></h1><div className="home-actions">
+  return <main className="home-screen home-screen--decorated"><section className="home-content" aria-labelledby="home-title"><h1 id="home-title"><em>Шахматы</em> <span>онлайн</span></h1><div className="home-actions">
     <button className="button button-primary" onClick={() => chooseMode('friend')}><UsersRound size={19} />Играть с другом</button><button className="button button-secondary" onClick={() => chooseMode('bot')}><Bot size={20} />Играть с ботом</button>
-  </div></section>
+  </div><RotatingPieces /></section>
     {mode && <CreateGameDialog key={mode} mode={mode} onClose={() => setMode(null)} />}
     {saved && !mode && <Dialog title="У вас есть незавершённая партия" description="Вернуться в комнату или начать новую игру?" onClose={() => { clearRoom(saved); setSaved(null) }}><div className="dialog-actions"><button className="button button-primary" onClick={() => navigate(`/game/${saved}`)}>Вернуться в партию</button><button className="button button-secondary" onClick={() => { clearRoom(saved); setSaved(null) }}>Новая игра</button></div></Dialog>}
   </main>
