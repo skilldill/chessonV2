@@ -236,7 +236,7 @@ function HomePrimaryCard({
     return <Link to={to} className={className} data-tone={tone}>{content}</Link>;
   }
 
-  return <button type="button" onClick={onClick} disabled={disabled} className={className} data-tone={tone}>{content}</button>;
+  return <button type="button" onClick={onClick} disabled={disabled} className={`cursor-pointer ${className}`} data-tone={tone}>{content}</button>;
 }
 
 function HomeModeCard({

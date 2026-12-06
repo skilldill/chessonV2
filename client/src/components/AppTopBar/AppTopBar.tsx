@@ -86,7 +86,7 @@ export const AppTopBar = () => {
             <button
               type="button"
               onClick={handleOpenLanguageModal}
-              className="h-10 rounded-lg border border-white/15 bg-white/[0.04] px-3 text-sm font-semibold text-white/80 transition hover:bg-white/[0.08]"
+              className="h-10 rounded-lg border cursor-pointer border-white/15 bg-white/[0.04] px-3 text-sm font-semibold text-white/80 transition hover:bg-white/[0.08]"
               aria-label={t("language.chooseTitle")}
             >
               {currentLanguageLabel}
