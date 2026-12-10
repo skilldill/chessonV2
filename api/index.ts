@@ -19,6 +19,7 @@ import { Puzzle, type IPuzzleMoveData, type PuzzleStatus } from './models/Puzzle
 import { Tournament } from './models/Tournament';
 import { adminTournamentPagination, adminTournamentSummary, playedTournamentFilter } from './utils/adminTournaments';
 import { getDailyGameCounts } from './utils/adminGameStats';
+import { getWeeklyPlayerRetention } from './utils/adminPlayerRetention';
 import { hashPassword, comparePassword } from './utils/password';
 import { createToken, verifyToken } from './utils/jwt';
 import { sendVerificationEmail, sendPasswordResetEmail, sendTestEmail } from './utils/email';
@@ -154,6 +155,7 @@ type UserData = {
 
 type PersistableGamePlayer = {
     registeredUserId?: mongoose.Types.ObjectId;
+    clientId?: string;
     userName: string;
     avatar: string;
 };
@@ -607,11 +609,13 @@ async function saveGameToDatabase(room: Room, roomId: string) {
         roomId: roomId,
         whitePlayer: {
           userId: whitePlayer.registeredUserId || undefined,
+          wsClientId: whitePlayer.registeredUserId ? undefined : normalizeGuestId(whitePlayer.clientId) ?? undefined,
           userName: whitePlayer.userName,
           avatar: whitePlayer.avatar
         },
         blackPlayer: {
           userId: blackPlayer.registeredUserId || undefined,
+          wsClientId: blackPlayer.registeredUserId ? undefined : normalizeGuestId(blackPlayer.clientId) ?? undefined,
           userName: blackPlayer.userName,
           avatar: blackPlayer.avatar
         },
@@ -3474,6 +3478,21 @@ app.get('/api/admin/stats/games/daily', async ({ headers, query, set }) => {
     console.error('Admin daily games stats error:', error);
     set.status = 500;
     return { success: false, error: 'Failed to get daily games stats' };
+  }
+});
+
+app.get('/api/admin/stats/retention', async ({ headers, set }) => {
+  if (!hasAdminAccess(headers)) {
+    set.status = 401;
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  try {
+    return { success: true, weeks: await getWeeklyPlayerRetention() };
+  } catch (error) {
+    console.error('Admin player retention error:', error);
+    set.status = 500;
+    return { success: false, error: 'Failed to get player retention' };
   }
 });
 

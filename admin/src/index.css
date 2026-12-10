@@ -328,6 +328,29 @@ h1 {
   white-space: nowrap;
 }
 
+.retention-chart-value {
+  margin-bottom: 16px;
+}
+
+.retention-chart-week {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.retention-chart-week span {
+  width: 65%;
+  max-width: 48px;
+  min-height: 2px;
+}
+
+.retention-chart-week:focus-visible {
+  outline: 2px solid #82ddf4;
+  z-index: 1;
+}
+
 @media (max-width: 560px) {
   .games-chart-dates time:nth-child(even) {
     display: none;
