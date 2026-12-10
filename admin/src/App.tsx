@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminRequest, API_BASE_URL, GAME_BASE_URL } from './api';
+import { GamesChartSection } from './GamesChartSection';
 import { TournamentsSection } from './TournamentsSection';
 
 type OverviewStats = {
@@ -81,7 +82,7 @@ type PuzzleImportResult = {
 
 function App() {
   const [activeTab, setActiveTab] = useState<'overview' | 'tournaments' | 'puzzles' | 'users'>('overview');
-  const [tournamentsRefreshKey, setTournamentsRefreshKey] = useState(0);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [overview, setOverview] = useState<OverviewStats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [analyses, setAnalyses] = useState<AdminAnalysis[]>([]);
@@ -180,7 +181,6 @@ function App() {
 
   const refreshAll = useCallback(async () => {
     setError(null);
-    setTournamentsRefreshKey(value => value + 1);
     try {
       await Promise.all([loadStats(), loadUsers(), loadAnalyses(), loadPuzzles()]);
     } catch (err) {
@@ -386,7 +386,10 @@ function App() {
             <h1>Admin Dashboard</h1>
             <p className="hint">Users management + platform statistics</p>
           </div>
-          <button className="refresh-btn" onClick={() => void refreshAll()} disabled={loadingStats || loadingUsers || loadingAnalyses}>
+          <button className="refresh-btn" onClick={() => {
+            setRefreshKey(value => value + 1);
+            void refreshAll();
+          }} disabled={loadingStats || loadingUsers || loadingAnalyses}>
             {loadingStats || loadingUsers || loadingAnalyses || loadingPuzzles ? 'Refreshing...' : 'Refresh All'}
           </button>
         </header>
@@ -443,6 +446,8 @@ function App() {
             <h2>{puzzlesPagination?.total ?? '-'}</h2>
           </article>
         </section>
+
+        {activeTab === 'overview' && <GamesChartSection refreshKey={refreshKey} />}
 
         {activeTab === 'overview' && <section className="users-section">
           <div className="users-toolbar">
@@ -504,7 +509,7 @@ function App() {
           </div>
         </section>}
 
-        {activeTab === 'tournaments' && <TournamentsSection refreshKey={tournamentsRefreshKey} />}
+        {activeTab === 'tournaments' && <TournamentsSection refreshKey={refreshKey} />}
 
         {activeTab === 'puzzles' && <section className="users-section">
           <div className="users-toolbar">

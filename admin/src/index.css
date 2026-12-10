@@ -210,6 +210,130 @@ h1 {
   font-size: 20px;
 }
 
+.games-chart-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.games-chart-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.games-chart-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+  margin: 0;
+  color: #9bacbf;
+  font-size: 14px;
+}
+
+.games-chart-value strong {
+  color: #e6edf7;
+  font-size: 22px;
+}
+
+.games-chart-step {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+}
+
+.games-chart-step .btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 19px;
+}
+
+.games-chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 4px 0;
+  color: #9bacbf;
+  font: 12px/1 'IBM Plex Mono', monospace;
+}
+
+.games-chart-counts,
+.games-chart-grid {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.games-chart-counts {
+  margin-block: -6px;
+  text-align: right;
+}
+
+.games-chart-plot {
+  position: relative;
+  display: flex;
+  height: clamp(150px, 30vw, 220px);
+  cursor: crosshair;
+}
+
+.games-chart-plot:focus-visible {
+  outline: 2px solid #82ddf4;
+  outline-offset: 3px;
+}
+
+.games-chart-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.games-chart-grid span {
+  border-top: 1px solid rgba(230, 237, 247, 0.15);
+}
+
+.games-chart-day {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.games-chart-day span {
+  width: 80%;
+  background: #229fc0;
+}
+
+.games-chart-day.selected {
+  background: rgba(130, 221, 244, 0.18);
+}
+
+.games-chart-day.selected span {
+  background: #82ddf4;
+}
+
+.games-chart-dates {
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.games-chart-dates time {
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .games-chart-dates time:nth-child(even) {
+    display: none;
+  }
+}
+
 .toolbar-controls {
   display: flex;
   align-items: center;

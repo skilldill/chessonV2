@@ -18,6 +18,7 @@ import { GameAnalysis } from './models/GameAnalysis';
 import { Puzzle, type IPuzzleMoveData, type PuzzleStatus } from './models/Puzzle';
 import { Tournament } from './models/Tournament';
 import { adminTournamentPagination, adminTournamentSummary, playedTournamentFilter } from './utils/adminTournaments';
+import { getDailyGameCounts } from './utils/adminGameStats';
 import { hashPassword, comparePassword } from './utils/password';
 import { createToken, verifyToken } from './utils/jwt';
 import { sendVerificationEmail, sendPasswordResetEmail, sendTestEmail } from './utils/email';
@@ -3452,6 +3453,27 @@ app.get('/api/admin/stats/games', async ({ headers, set }) => {
       success: false,
       error: error.message || 'Failed to get admin games stats'
     };
+  }
+});
+
+app.get('/api/admin/stats/games/daily', async ({ headers, query, set }) => {
+  if (!hasAdminAccess(headers)) {
+    set.status = 401;
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  const { period = 'month' } = query;
+  if (period !== 'month' && period !== 'quarter' && period !== 'year') {
+    set.status = 400;
+    return { success: false, error: 'Invalid games stats period' };
+  }
+
+  try {
+    return { success: true, days: await getDailyGameCounts(period) };
+  } catch (error) {
+    console.error('Admin daily games stats error:', error);
+    set.status = 500;
+    return { success: false, error: 'Failed to get daily games stats' };
   }
 });
 
