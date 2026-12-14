@@ -60,6 +60,19 @@ function getOrCreateWsClientId() {
     return newId;
 }
 
+function getPlayerWuid(clientId: string) {
+    try {
+        const existingId = localStorage.getItem("wuid");
+        if (existingId) return existingId;
+
+        // Keep a separate copy for statistics, including when a legacy ID is available.
+        localStorage.setItem("wuid", clientId);
+    } catch {
+        // Storage failures must not affect gameplay.
+    }
+    return clientId;
+}
+
 function getResultMessageFromGameState(gameState: GameState) {
     if (!gameState.gameEnded) return undefined;
 
@@ -342,6 +355,7 @@ export const useRoomWS = (roomId: string) => {
 
         // Получаем токен для авторизованных пользователей
         let wsUrl = `${WS_URL}?roomId=${roomId}&userName=${encodeURIComponent(userName)}&avatar=${encodeURIComponent(avatar)}&clientId=${encodeURIComponent(clientIdRef.current)}`;
+        wsUrl += `&wuid=${encodeURIComponent(getPlayerWuid(clientIdRef.current))}`;
         
         // Если токен еще не получен или это не переподключение, пытаемся получить токен
         if (!authTokenRef.current && !isReconnect) {

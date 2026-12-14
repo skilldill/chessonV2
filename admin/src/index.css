@@ -212,8 +212,10 @@ h1 {
 
 .games-chart-periods {
   display: flex;
+  flex-shrink: 0;
   flex-wrap: wrap;
   gap: 8px;
+  max-width: 100%;
 }
 
 .games-chart-selection {
@@ -237,6 +239,14 @@ h1 {
 .games-chart-value strong {
   color: #e6edf7;
   font-size: 22px;
+}
+
+.games-chart-value .daily-player-total strong {
+  color: #82ddf4;
+}
+
+.games-chart-value .daily-player-returning strong {
+  color: #6cdbbc;
 }
 
 .games-chart-step {
@@ -304,16 +314,25 @@ h1 {
   justify-content: center;
 }
 
-.games-chart-day span {
+.games-chart-day > span {
   width: 80%;
+}
+
+.daily-total-bar {
   background: #229fc0;
+}
+
+.daily-returning-bar {
+  position: absolute;
+  inset: auto 10% 0;
+  background: #6cdbbc;
 }
 
 .games-chart-day.selected {
   background: rgba(130, 221, 244, 0.18);
 }
 
-.games-chart-day.selected span {
+.games-chart-day.selected .daily-total-bar {
   background: #82ddf4;
 }
 
@@ -326,29 +345,6 @@ h1 {
 
 .games-chart-dates time {
   white-space: nowrap;
-}
-
-.retention-chart-value {
-  margin-bottom: 16px;
-}
-
-.retention-chart-week {
-  appearance: none;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.retention-chart-week span {
-  width: 65%;
-  max-width: 48px;
-  min-height: 2px;
-}
-
-.retention-chart-week:focus-visible {
-  outline: 2px solid #82ddf4;
-  z-index: 1;
 }
 
 @media (max-width: 560px) {

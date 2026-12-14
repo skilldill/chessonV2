@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminRequest, API_BASE_URL, GAME_BASE_URL } from './api';
-import { GamesChartSection } from './GamesChartSection';
-import { RetentionChartSection } from './RetentionChartSection';
+import { DailyChartSection } from './DailyChartSection';
 import { TournamentsSection } from './TournamentsSection';
 
 type OverviewStats = {
@@ -448,8 +447,8 @@ function App() {
           </article>
         </section>
 
-        {activeTab === 'overview' && <GamesChartSection refreshKey={refreshKey} />}
-        {activeTab === 'overview' && <RetentionChartSection refreshKey={refreshKey} />}
+        {activeTab === 'overview' && <DailyChartSection kind="games" refreshKey={refreshKey} />}
+        {activeTab === 'overview' && <DailyChartSection kind="players" refreshKey={refreshKey} />}
 
         {activeTab === 'overview' && <section className="users-section">
           <div className="users-toolbar">

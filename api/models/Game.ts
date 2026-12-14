@@ -4,12 +4,14 @@ export interface IGame extends Document {
   roomId: string;
   whitePlayer?: {
     userId?: mongoose.Types.ObjectId;
+    wuid?: string;
     wsClientId?: string;
     userName: string;
     avatar: string;
   };
   blackPlayer?: {
     userId?: mongoose.Types.ObjectId;
+    wuid?: string;
     wsClientId?: string;
     userName: string;
     avatar: string;
@@ -61,6 +63,7 @@ const GameSchema = new Schema<IGame>(
         ref: 'User',
         required: false
       },
+      wuid: { type: String, select: false },
       wsClientId: { type: String, select: false },
       userName: {
         type: String,
@@ -77,6 +80,7 @@ const GameSchema = new Schema<IGame>(
         ref: 'User',
         required: false
       },
+      wuid: { type: String, select: false },
       wsClientId: { type: String, select: false },
       userName: {
         type: String,

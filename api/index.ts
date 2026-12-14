@@ -18,8 +18,8 @@ import { GameAnalysis } from './models/GameAnalysis';
 import { Puzzle, type IPuzzleMoveData, type PuzzleStatus } from './models/Puzzle';
 import { Tournament } from './models/Tournament';
 import { adminTournamentPagination, adminTournamentSummary, playedTournamentFilter } from './utils/adminTournaments';
-import { getDailyGameCounts } from './utils/adminGameStats';
-import { getWeeklyPlayerRetention } from './utils/adminPlayerRetention';
+import { getDailyGameCounts, isStatsPeriod } from './utils/adminGameStats';
+import { getDailyPlayerCounts, getWeeklyPlayerRetention } from './utils/adminPlayerRetention';
 import { hashPassword, comparePassword } from './utils/password';
 import { createToken, verifyToken } from './utils/jwt';
 import { sendVerificationEmail, sendPasswordResetEmail, sendTestEmail } from './utils/email';
@@ -145,6 +145,7 @@ type UserData = {
     userName: string;
     avatar: string;
     clientId?: string;
+    wuid?: string;
     ws: ElysiaWS<any, any>;
     isConnected: boolean;
     color?: "white" | "black";
@@ -156,6 +157,7 @@ type UserData = {
 type PersistableGamePlayer = {
     registeredUserId?: mongoose.Types.ObjectId;
     clientId?: string;
+    wuid?: string;
     userName: string;
     avatar: string;
 };
@@ -609,13 +611,13 @@ async function saveGameToDatabase(room: Room, roomId: string) {
         roomId: roomId,
         whitePlayer: {
           userId: whitePlayer.registeredUserId || undefined,
-          wsClientId: whitePlayer.registeredUserId ? undefined : normalizeGuestId(whitePlayer.clientId) ?? undefined,
+          wuid: whitePlayer.registeredUserId?.toString() ?? whitePlayer.wuid ?? normalizeGuestId(whitePlayer.clientId) ?? undefined,
           userName: whitePlayer.userName,
           avatar: whitePlayer.avatar
         },
         blackPlayer: {
           userId: blackPlayer.registeredUserId || undefined,
-          wsClientId: blackPlayer.registeredUserId ? undefined : normalizeGuestId(blackPlayer.clientId) ?? undefined,
+          wuid: blackPlayer.registeredUserId?.toString() ?? blackPlayer.wuid ?? normalizeGuestId(blackPlayer.clientId) ?? undefined,
           userName: blackPlayer.userName,
           avatar: blackPlayer.avatar
         },
@@ -3467,7 +3469,7 @@ app.get('/api/admin/stats/games/daily', async ({ headers, query, set }) => {
   }
 
   const { period = 'month' } = query;
-  if (period !== 'month' && period !== 'quarter' && period !== 'year') {
+  if (!isStatsPeriod(period)) {
     set.status = 400;
     return { success: false, error: 'Invalid games stats period' };
   }
@@ -3478,6 +3480,27 @@ app.get('/api/admin/stats/games/daily', async ({ headers, query, set }) => {
     console.error('Admin daily games stats error:', error);
     set.status = 500;
     return { success: false, error: 'Failed to get daily games stats' };
+  }
+});
+
+app.get('/api/admin/stats/players/daily', async ({ headers, query, set }) => {
+  if (!hasAdminAccess(headers)) {
+    set.status = 401;
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  const { period = 'month' } = query;
+  if (!isStatsPeriod(period)) {
+    set.status = 400;
+    return { success: false, error: 'Invalid players stats period' };
+  }
+
+  try {
+    return { success: true, days: await getDailyPlayerCounts(period) };
+  } catch (error) {
+    console.error('Admin daily players stats error:', error);
+    set.status = 500;
+    return { success: false, error: 'Failed to get daily players stats' };
   }
 });
 
@@ -5791,6 +5814,7 @@ app.ws('/ws/room', {
       userName: t.String(),
       avatar: t.String(),
       clientId: t.Optional(t.String()),
+      wuid: t.Optional(t.String()),
       currentFEN: t.Optional(t.String()),
       color: t.Optional(t.Union([t.Literal("white"), t.Literal("black")])),
       authToken: t.Optional(t.String()), // Опциональный токен аутентификации
@@ -5877,8 +5901,9 @@ app.ws('/ws/room', {
   ]),
 
   async open(ws) {
-      const { roomId, userName, avatar, clientId, currentFEN: queryFEN, color: queryColor, authToken, hasMobilePlayer: queryHasMobilePlayer } = ws.data.query;
+      const { roomId, userName, avatar, clientId, wuid, currentFEN: queryFEN, color: queryColor, authToken, hasMobilePlayer: queryHasMobilePlayer } = ws.data.query;
       const normalizedUserName = userName?.trim() || "Anonymous cat";
+      const playerWuid = normalizeGuestId(wuid) ?? undefined;
 
       // Преобразуем строку "true" или "1" в boolean для hasMobilePlayer
       const hasMobilePlayer: boolean = queryHasMobilePlayer === "true" || queryHasMobilePlayer === "1";
@@ -5997,6 +6022,7 @@ app.ws('/ws/room', {
               userName: existingUserData?.userName || normalizedUserName,
               avatar: avatar,
               clientId: clientId || existingUserData?.clientId,
+              wuid: existingUserData?.wuid ?? playerWuid,
               ws: ws,
               isConnected: true,
               color: existingUserData?.color,
@@ -6122,6 +6148,7 @@ app.ws('/ws/room', {
           userName: finalUserName,
           avatar: avatar,
           clientId: clientId,
+          wuid: playerWuid,
           ws: ws,
           isConnected: true,
           color: assignedColor,

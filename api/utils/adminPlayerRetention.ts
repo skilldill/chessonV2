@@ -1,10 +1,68 @@
+import type { PipelineStage } from 'mongoose';
 import { Game } from '../models/Game';
+import { getDailyStatsRange, type StatsPeriod } from './adminGameStats';
 
 const cohortCount = 12;
 const retentionDays = 7;
 const dayMs = 24 * 60 * 60 * 1000;
 const moscowOffsetMs = 3 * 60 * 60 * 1000;
 const timezone = 'Europe/Moscow';
+
+function playerHistory(start: Date, endedAt: { $lt: Date } | { $lte: Date }): PipelineStage[] {
+  return [
+    { $match: { endedAt, 'result.resultType': { $exists: true } } },
+    {
+      $project: {
+        endedAt: 1,
+        players: [
+          { $ifNull: ['$whitePlayer.userId', '$whitePlayer.wuid', '$whitePlayer.wsClientId'] },
+          { $ifNull: ['$blackPlayer.userId', '$blackPlayer.wuid', '$blackPlayer.wsClientId'] }
+        ]
+      }
+    },
+    { $unwind: '$players' },
+    { $match: { players: { $ne: null } } },
+    {
+      $group: {
+        _id: '$players',
+        // Keep the first game even if it ended before the chart range.
+        firstGame: { $min: '$endedAt' },
+        activeDays: {
+          $addToSet: {
+            $cond: [
+              { $gte: ['$endedAt', start] },
+              { $dateTrunc: { date: '$endedAt', unit: 'day', timezone } },
+              null
+            ]
+          }
+        }
+      }
+    },
+    { $set: { firstDay: { $dateTrunc: { date: '$firstGame', unit: 'day', timezone } } } }
+  ];
+}
+
+export async function getDailyPlayerCounts(period: StatsPeriod, now = new Date()) {
+  const { since, dates } = getDailyStatsRange(period, now);
+  const counts = await Game.aggregate<{ _id: string; count: number; returned: number }>([
+    ...playerHistory(since, { $lte: now }),
+    { $unwind: '$activeDays' },
+    { $match: { activeDays: { $ne: null } } },
+    {
+      $group: {
+        _id: { $dateToString: { date: '$activeDays', format: '%Y-%m-%d', timezone } },
+        count: { $sum: 1 },
+        returned: { $sum: { $cond: [{ $lt: ['$firstDay', '$activeDays'] }, 1, 0] } }
+      }
+    }
+  ]).allowDiskUse(true);
+
+  const countsByDate = new Map(counts.map(row => [row._id, row]));
+  return dates.map(date => {
+    const counts = countsByDate.get(date);
+    return { date, count: counts?.count ?? 0, returned: counts?.returned ?? 0 };
+  });
+}
 
 export async function getWeeklyPlayerRetention(now = new Date()) {
   const thisMonday = new Date(now.getTime() + moscowOffsetMs);
@@ -18,37 +76,8 @@ export async function getWeeklyPlayerRetention(now = new Date()) {
   const start = new Date(cohortStart);
 
   const counts = await Game.aggregate<{ _id: string; players: number; returned: number }>([
-    { $match: { endedAt: { $lt: new Date(observationEnd) }, 'result.resultType': { $exists: true } } },
-    {
-      $project: {
-        endedAt: 1,
-        // Account IDs are ObjectIds and browser IDs are strings, so their identities stay distinct.
-        players: [
-          { $ifNull: ['$whitePlayer.userId', '$whitePlayer.wsClientId'] },
-          { $ifNull: ['$blackPlayer.userId', '$blackPlayer.wsClientId'] }
-        ]
-      }
-    },
-    { $unwind: '$players' },
-    { $match: { players: { $ne: null } } },
-    {
-      $group: {
-        _id: '$players',
-        // Scan prior results to distinguish new players from existing ones.
-        firstGame: { $min: '$endedAt' },
-        activeDays: {
-          $addToSet: {
-            $cond: [
-              { $gte: ['$endedAt', start] },
-              { $dateTrunc: { date: '$endedAt', unit: 'day', timezone } },
-              null
-            ]
-          }
-        }
-      }
-    },
-    { $match: { firstGame: { $gte: start, $lt: new Date(cohortEnd) } } },
-    { $set: { firstDay: { $dateTrunc: { date: '$firstGame', unit: 'day', timezone } } } },
+    ...playerHistory(start, { $lt: new Date(observationEnd) }),
+    { $match: { firstDay: { $gte: start, $lt: new Date(cohortEnd) } } },
     {
       $set: {
         returned: {

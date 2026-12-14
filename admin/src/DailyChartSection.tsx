@@ -9,19 +9,34 @@ const periods = [
 ] as const;
 
 type Period = typeof periods[number]['value'];
-type Day = { date: string; count: number };
+type Day = { date: string; count: number; returned?: number };
+
+const charts = {
+  games: {
+    title: 'Completed games per day',
+    hint: 'Moscow time (UTC+3)',
+    unit: 'game',
+  },
+  players: {
+    title: 'Players per day',
+    hint: 'Players who finished a game, by Moscow date. Returning players also played on an earlier day. Guests are counted when a browser ID is available.',
+    unit: 'player',
+  },
+} as const;
 
 const axisDateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const fullDateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
 const countFormat = new Intl.NumberFormat('en-GB');
 
-function GamesChart({ days }: { days: Day[] }) {
+function DailyChart({ days, unit, title }: { days: Day[]; unit: 'game' | 'player'; title: string }) {
   const lastIndex = days.length - 1;
   const [selectedIndex, setSelectedIndex] = useState(lastIndex);
   const selectedDay = days[selectedIndex];
   const selectedDate = fullDateFormat.format(new Date(selectedDay.date));
   const selectedCount = countFormat.format(selectedDay.count);
-  const gameLabel = selectedDay.count === 1 ? 'game' : 'games';
+  const countLabel = selectedDay.count === 1 ? unit : `${unit}s`;
+  const showReturning = unit === 'player';
+  const selectedReturning = countFormat.format(selectedDay.returned ?? 0);
   const peak = Math.max(...days.map(day => day.count));
   const tickCount = Math.min(4, Math.max(1, peak));
   const step = Math.max(1, Math.ceil(peak / tickCount));
@@ -65,7 +80,12 @@ function GamesChart({ days }: { days: Day[] }) {
       <div className="games-chart-selection">
         <p className="games-chart-value" aria-live="polite">
           <time dateTime={selectedDay.date}>{selectedDate}</time>
-          <span><strong>{selectedCount}</strong> {gameLabel}</span>
+          {showReturning ? (
+            <>
+              <span className="daily-player-total"><strong>{selectedCount}</strong> all players</span>
+              <span className="daily-player-returning"><strong>{selectedReturning}</strong> returning</span>
+            </>
+          ) : <span><strong>{selectedCount}</strong> {countLabel}</span>}
         </p>
         <div className="games-chart-step" role="group" aria-label="Select day">
           <button type="button" className="btn" aria-label="Previous day" disabled={selectedIndex === 0} onClick={() => stepSelectedDay(-1)}>‹</button>
@@ -80,11 +100,13 @@ function GamesChart({ days }: { days: Day[] }) {
           className="games-chart-plot"
           role="slider"
           tabIndex={0}
-          aria-label="Day on the completed games chart"
+          aria-label={`Day on the chart for ${title.toLowerCase()}`}
           aria-valuemin={1}
           aria-valuemax={days.length}
           aria-valuenow={selectedIndex + 1}
-          aria-valuetext={`${selectedDate}, ${selectedCount} ${gameLabel}`}
+          aria-valuetext={showReturning
+            ? `${selectedDate}, ${selectedCount} total players, ${selectedReturning} returning`
+            : `${selectedDate}, ${selectedCount} ${countLabel}`}
           onPointerMove={event => { if (event.pointerType === 'mouse') selectPointerDay(event); }}
           onPointerDown={selectPointerDay}
           onKeyDown={selectKeyboardDay}
@@ -94,7 +116,10 @@ function GamesChart({ days }: { days: Day[] }) {
           </div>
           {days.map((day, index) => (
             <div className={`games-chart-day${index === selectedIndex ? ' selected' : ''}`} key={day.date} aria-hidden="true">
-              <span style={{ height: `${day.count / ticks[0] * 100}%` }} />
+              <span className="daily-total-bar" style={{ height: `${day.count / ticks[0] * 100}%` }} />
+              {showReturning && (
+                <span className="daily-returning-bar" style={{ height: `${(day.returned ?? 0) / ticks[0] * 100}%` }} />
+              )}
             </div>
           ))}
         </div>
@@ -106,7 +131,9 @@ function GamesChart({ days }: { days: Day[] }) {
   );
 }
 
-export function GamesChartSection({ refreshKey }: { refreshKey: number }) {
+export function DailyChartSection({ refreshKey, kind }: { refreshKey: number; kind: keyof typeof charts }) {
+  const { title, hint, unit } = charts[kind];
+  const headingId = `${kind}-chart-heading`;
   const [period, setPeriod] = useState<Period>('month');
   const [days, setDays] = useState<Day[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -115,18 +142,18 @@ export function GamesChartSection({ refreshKey }: { refreshKey: number }) {
     const controller = new AbortController();
     setDays(null);
     setError(null);
-    void adminRequest<{ success: true; days: Day[] }>(`/admin/stats/games/daily?period=${period}`, { signal: controller.signal })
+    void adminRequest<{ success: true; days: Day[] }>(`/admin/stats/${kind}/daily?period=${period}`, { signal: controller.signal })
       .then(response => { if (!controller.signal.aborted) setDays(response.days); })
       .catch(err => { if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Request failed'); });
     return () => controller.abort();
-  }, [period, refreshKey]);
+  }, [kind, period, refreshKey]);
 
   return (
-    <section className="users-section" aria-labelledby="games-chart-heading">
+    <section className="users-section" aria-labelledby={headingId}>
       <div className="users-toolbar">
         <div>
-          <h3 id="games-chart-heading">Completed games per day</h3>
-          <p className="hint">Moscow time (UTC+3)</p>
+          <h3 id={headingId}>{title}</h3>
+          <p className="hint">{hint}</p>
         </div>
         <div className="games-chart-periods" role="group" aria-label="Chart period">
           {periods.map(({ value, label }) => (
@@ -137,10 +164,10 @@ export function GamesChartSection({ refreshKey }: { refreshKey: number }) {
           ))}
         </div>
       </div>
-      {error ? <div className="error-box" role="alert">Could not load daily games. {error}</div>
-        : !days ? <p className="empty" role="status">Loading daily games...</p>
+      {error ? <div className="error-box" role="alert">Could not load daily {kind}. {error}</div>
+        : !days ? <p className="empty" role="status">Loading daily {kind}...</p>
         : days.length === 0 ? <p className="empty">No daily data for this period</p>
-        : <GamesChart days={days} />}
+        : <DailyChart days={days} unit={unit} title={title} />}
     </section>
   );
 }
