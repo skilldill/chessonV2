@@ -32,6 +32,7 @@ export interface IGame extends Document {
     winColor?: "white" | "black";
   };
   gameMode?: "standard" | "twoQueens";
+  vsBot?: boolean;
   excludedFromAnalysis?: boolean;
   excludedFromPuzzles?: boolean;
   timer?: {
@@ -146,6 +147,7 @@ const GameSchema = new Schema<IGame>(
       default: "standard",
       index: true
     },
+    vsBot: { type: Boolean },
     excludedFromAnalysis: {
       type: Boolean,
       default: false,

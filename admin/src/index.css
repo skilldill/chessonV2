@@ -241,12 +241,46 @@ h1 {
   font-size: 22px;
 }
 
+.games-chart-period-total {
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(230, 237, 247, 0.12);
+}
+
 .games-chart-value .daily-player-total strong {
   color: #82ddf4;
 }
 
 .games-chart-value .daily-player-returning strong {
   color: #6cdbbc;
+}
+
+.daily-game-breakdown {
+  margin-bottom: 14px;
+}
+
+.daily-game-count {
+  white-space: nowrap;
+}
+
+.games-chart-value .daily-game-count strong {
+  color: inherit;
+  font-size: inherit;
+}
+
+.daily-game-count[data-game-type='withBot'],
+.daily-game-stack [data-game-type='withBot'] {
+  color: #f3bb6a;
+}
+
+.daily-game-count[data-game-type='betweenPlayers'],
+.daily-game-stack [data-game-type='betweenPlayers'] {
+  color: #56b9e8;
+}
+
+.daily-game-count[data-game-type='unclassified'],
+.daily-game-stack [data-game-type='unclassified'] {
+  color: #8c9caf;
 }
 
 .games-chart-step {
@@ -326,6 +360,18 @@ h1 {
   position: absolute;
   inset: auto 10% 0;
   background: #6cdbbc;
+}
+
+.daily-game-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  width: 80%;
+  height: 100%;
+}
+
+.daily-game-stack > span {
+  flex-shrink: 0;
+  background: currentColor;
 }
 
 .games-chart-day.selected {

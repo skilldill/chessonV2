@@ -9,7 +9,15 @@ const periods = [
 ] as const;
 
 type Period = typeof periods[number]['value'];
-type Day = { date: string; count: number; returned?: number };
+
+const gameTypes = [
+  { key: 'withBot', label: 'vs bot' },
+  { key: 'betweenPlayers', label: 'player vs player' },
+  { key: 'unclassified', label: 'type unknown' },
+] as const;
+
+type GameType = typeof gameTypes[number]['key'];
+type Day = { date: string; count: number; returned?: number } & Partial<Record<GameType, number>>;
 
 const charts = {
   games: {
@@ -28,6 +36,10 @@ const axisDateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month:
 const fullDateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
 const countFormat = new Intl.NumberFormat('en-GB');
 
+function getGameTypeCount(day: Day, type: GameType) {
+  return day[type] ?? (type === 'unclassified' ? day.count : 0);
+}
+
 function DailyChart({ days, unit, title }: { days: Day[]; unit: 'game' | 'player'; title: string }) {
   const lastIndex = days.length - 1;
   const [selectedIndex, setSelectedIndex] = useState(lastIndex);
@@ -37,6 +49,14 @@ function DailyChart({ days, unit, title }: { days: Day[]; unit: 'game' | 'player
   const countLabel = selectedDay.count === 1 ? unit : `${unit}s`;
   const showReturning = unit === 'player';
   const selectedReturning = countFormat.format(selectedDay.returned ?? 0);
+  const selectedGameTypes = gameTypes.map(({ key, label }) => ({
+    key,
+    label,
+    count: countFormat.format(getGameTypeCount(selectedDay, key)),
+  }));
+  const selectedDayLabel = showReturning
+    ? `${selectedDate}, ${selectedCount} total players, ${selectedReturning} returning`
+    : `${selectedDate}, ${selectedCount} ${countLabel}, ${selectedGameTypes.map(({ count, label }) => `${count} ${label}`).join(', ')}`;
   const peak = Math.max(...days.map(day => day.count));
   const tickCount = Math.min(4, Math.max(1, peak));
   const step = Math.max(1, Math.ceil(peak / tickCount));
@@ -77,6 +97,12 @@ function DailyChart({ days, unit, title }: { days: Day[]; unit: 'game' | 'player
 
   return (
     <>
+      {unit === 'game' && (
+        <p className="games-chart-value games-chart-period-total">
+          <strong>{countFormat.format(days.reduce((total, day) => total + day.count, 0))}</strong>
+          <span>Total games in period</span>
+        </p>
+      )}
       <div className="games-chart-selection">
         <p className="games-chart-value" aria-live="polite">
           <time dateTime={selectedDay.date}>{selectedDate}</time>
@@ -92,6 +118,13 @@ function DailyChart({ days, unit, title }: { days: Day[]; unit: 'game' | 'player
           <button type="button" className="btn" aria-label="Next day" disabled={selectedIndex === lastIndex} onClick={() => stepSelectedDay(1)}>›</button>
         </div>
       </div>
+      {!showReturning && (
+        <p className="games-chart-value daily-game-breakdown">
+          {selectedGameTypes.map(({ key, label, count }) => (
+            <span className="daily-game-count" data-game-type={key} key={key}><strong>{count}</strong> {label}</span>
+          ))}
+        </p>
+      )}
       <div className="games-chart">
         <div className="games-chart-counts" aria-hidden="true">
           {ticks.map(tick => <span key={tick}>{countFormat.format(tick)}</span>)}
@@ -104,9 +137,7 @@ function DailyChart({ days, unit, title }: { days: Day[]; unit: 'game' | 'player
           aria-valuemin={1}
           aria-valuemax={days.length}
           aria-valuenow={selectedIndex + 1}
-          aria-valuetext={showReturning
-            ? `${selectedDate}, ${selectedCount} total players, ${selectedReturning} returning`
-            : `${selectedDate}, ${selectedCount} ${countLabel}`}
+          aria-valuetext={selectedDayLabel}
           onPointerMove={event => { if (event.pointerType === 'mouse') selectPointerDay(event); }}
           onPointerDown={selectPointerDay}
           onKeyDown={selectKeyboardDay}
@@ -116,9 +147,17 @@ function DailyChart({ days, unit, title }: { days: Day[]; unit: 'game' | 'player
           </div>
           {days.map((day, index) => (
             <div className={`games-chart-day${index === selectedIndex ? ' selected' : ''}`} key={day.date} aria-hidden="true">
-              <span className="daily-total-bar" style={{ height: `${day.count / ticks[0] * 100}%` }} />
-              {showReturning && (
-                <span className="daily-returning-bar" style={{ height: `${(day.returned ?? 0) / ticks[0] * 100}%` }} />
+              {showReturning ? (
+                <>
+                  <span className="daily-total-bar" style={{ height: `${day.count / ticks[0] * 100}%` }} />
+                  <span className="daily-returning-bar" style={{ height: `${(day.returned ?? 0) / ticks[0] * 100}%` }} />
+                </>
+              ) : (
+                <div className="daily-game-stack">
+                  {gameTypes.map(({ key }) => (
+                    <span data-game-type={key} key={key} style={{ height: `${getGameTypeCount(day, key) / ticks[0] * 100}%` }} />
+                  ))}
+                </div>
               )}
             </div>
           ))}

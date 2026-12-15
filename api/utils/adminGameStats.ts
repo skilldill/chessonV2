@@ -31,7 +31,7 @@ export function getDailyStatsRange(period: StatsPeriod, now: Date) {
 
 export async function getDailyGameCounts(period: StatsPeriod, now = new Date()) {
   const { since, dates } = getDailyStatsRange(period, now);
-  const counts = await Game.aggregate<{ _id: string; count: number }>([
+  const counts = await Game.aggregate<{ _id: string; count: number; withBot: number; betweenPlayers: number }>([
     {
       $match: {
         endedAt: { $gte: since, $lte: now },
@@ -41,10 +41,15 @@ export async function getDailyGameCounts(period: StatsPeriod, now = new Date()) 
     {
       $group: {
         _id: { $dateToString: { date: '$endedAt', format: '%Y-%m-%d', timezone: 'Europe/Moscow' } },
-        count: { $sum: 1 }
+        count: { $sum: 1 },
+        withBot: { $sum: { $cond: [{ $eq: ['$vsBot', true] }, 1, 0] } },
+        betweenPlayers: { $sum: { $cond: [{ $eq: ['$vsBot', false] }, 1, 0] } }
       }
     }
   ]);
-  const countsByDate = new Map(counts.map(({ _id, count }) => [_id, count]));
-  return dates.map(date => ({ date, count: countsByDate.get(date) ?? 0 }));
+  const countsByDate = new Map(counts.map(row => [row._id, row]));
+  return dates.map(date => {
+    const { count = 0, withBot = 0, betweenPlayers = 0 } = countsByDate.get(date) ?? {};
+    return { date, count, withBot, betweenPlayers, unclassified: count - withBot - betweenPlayers };
+  });
 }

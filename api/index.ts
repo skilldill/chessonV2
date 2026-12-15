@@ -626,6 +626,7 @@ async function saveGameToDatabase(room: Room, roomId: string) {
         moveHistory: filteredMoveHistory,
         result: room.gameState.gameResult,
         gameMode: room.gameMode,
+        vsBot: room.botSettings?.enabled === true,
         excludedFromAnalysis: room.excludedFromAnalysis === true,
         excludedFromPuzzles: room.excludedFromPuzzles === true,
         timer: room.gameState.timer,
