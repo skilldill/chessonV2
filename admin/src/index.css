@@ -242,6 +242,11 @@ h1 {
 }
 
 .games-chart-period-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 12px;
   padding-bottom: 10px;
   border-bottom: 1px solid rgba(230, 237, 247, 0.12);
@@ -269,13 +274,32 @@ h1 {
 }
 
 .daily-game-count[data-game-type='withBot'],
+.daily-game-count[data-game-type='selectedBot'],
+.daily-game-stack [data-game-type='selectedBot'],
 .daily-game-stack [data-game-type='withBot'] {
   color: #f3bb6a;
 }
 
 .daily-game-count[data-game-type='betweenPlayers'],
+.daily-game-count[data-game-type='friend'],
+.daily-game-stack [data-game-type='friend'],
 .daily-game-stack [data-game-type='betweenPlayers'] {
   color: #56b9e8;
+}
+
+.daily-game-count[data-game-type='quickPlay'],
+.daily-game-stack [data-game-type='quickPlay'] {
+  color: #6cdbbc;
+}
+
+.daily-game-count[data-game-type='quickPlayBot'],
+.daily-game-stack [data-game-type='quickPlayBot'] {
+  color: #ee9bc2;
+}
+
+.daily-game-count[data-game-type='tournament'],
+.daily-game-stack [data-game-type='tournament'] {
+  color: #b6a2f5;
 }
 
 .daily-game-count[data-game-type='unclassified'],

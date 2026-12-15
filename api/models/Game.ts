@@ -1,5 +1,8 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
+export const gameStartSources = ['friend', 'selectedBot', 'quickPlay', 'quickPlayBot', 'tournament'] as const;
+export type GameStartSource = typeof gameStartSources[number];
+
 export interface IGame extends Document {
   roomId: string;
   whitePlayer?: {
@@ -33,6 +36,7 @@ export interface IGame extends Document {
   };
   gameMode?: "standard" | "twoQueens";
   vsBot?: boolean;
+  startedVia?: GameStartSource;
   excludedFromAnalysis?: boolean;
   excludedFromPuzzles?: boolean;
   timer?: {
@@ -148,6 +152,7 @@ const GameSchema = new Schema<IGame>(
       index: true
     },
     vsBot: { type: Boolean },
+    startedVia: { type: String, enum: gameStartSources },
     excludedFromAnalysis: {
       type: Boolean,
       default: false,

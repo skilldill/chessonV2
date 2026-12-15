@@ -16,8 +16,24 @@ const gameTypes = [
   { key: 'unclassified', label: 'type unknown' },
 ] as const;
 
-type GameType = typeof gameTypes[number]['key'];
-type Day = { date: string; count: number; returned?: number } & Partial<Record<GameType, number>>;
+const gameStartTypes = [
+  { key: 'friend', label: 'With a friend' },
+  { key: 'selectedBot', label: 'Bot by choice' },
+  { key: 'quickPlay', label: 'Quick play vs player' },
+  { key: 'quickPlayBot', label: 'Quick play with bot fallback' },
+  { key: 'tournament', label: 'Tournament' },
+  { key: 'unclassified', label: 'Start unknown' },
+] as const;
+
+const gameBreakdowns = [
+  { value: 'opponent', label: 'Opponent' },
+  { value: 'start', label: 'Started via' },
+] as const;
+
+type GameType = (typeof gameTypes[number] | typeof gameStartTypes[number])['key'];
+type GameBreakdown = typeof gameBreakdowns[number]['value'];
+type GameCounts = Partial<Record<GameType, number>>;
+type Day = { date: string; count: number; returned?: number; startedVia?: GameCounts } & GameCounts;
 
 const charts = {
   games: {
@@ -36,11 +52,18 @@ const axisDateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month:
 const fullDateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
 const countFormat = new Intl.NumberFormat('en-GB');
 
-function getGameTypeCount(day: Day, type: GameType) {
-  return day[type] ?? (type === 'unclassified' ? day.count : 0);
+function getGameTypeCount(day: Day, type: GameType, breakdown: GameBreakdown) {
+  const counts = breakdown === 'start' ? day.startedVia : day;
+  return counts?.[type] ?? (type === 'unclassified' ? day.count : 0);
 }
 
-function DailyChart({ days, unit, title }: { days: Day[]; unit: 'game' | 'player'; title: string }) {
+function DailyChart({ days, unit, title, breakdown, onBreakdownChange }: {
+  days: Day[];
+  unit: 'game' | 'player';
+  title: string;
+  breakdown: GameBreakdown;
+  onBreakdownChange: (value: GameBreakdown) => void;
+}) {
   const lastIndex = days.length - 1;
   const [selectedIndex, setSelectedIndex] = useState(lastIndex);
   const selectedDay = days[selectedIndex];
@@ -49,10 +72,11 @@ function DailyChart({ days, unit, title }: { days: Day[]; unit: 'game' | 'player
   const countLabel = selectedDay.count === 1 ? unit : `${unit}s`;
   const showReturning = unit === 'player';
   const selectedReturning = countFormat.format(selectedDay.returned ?? 0);
-  const selectedGameTypes = gameTypes.map(({ key, label }) => ({
+  const series = breakdown === 'start' ? gameStartTypes : gameTypes;
+  const selectedGameTypes = series.map(({ key, label }) => ({
     key,
     label,
-    count: countFormat.format(getGameTypeCount(selectedDay, key)),
+    count: countFormat.format(getGameTypeCount(selectedDay, key, breakdown)),
   }));
   const selectedDayLabel = showReturning
     ? `${selectedDate}, ${selectedCount} total players, ${selectedReturning} returning`
@@ -98,10 +122,20 @@ function DailyChart({ days, unit, title }: { days: Day[]; unit: 'game' | 'player
   return (
     <>
       {unit === 'game' && (
-        <p className="games-chart-value games-chart-period-total">
-          <strong>{countFormat.format(days.reduce((total, day) => total + day.count, 0))}</strong>
-          <span>Total games in period</span>
-        </p>
+        <div className="games-chart-period-total">
+          <p className="games-chart-value">
+            <strong>{countFormat.format(days.reduce((total, day) => total + day.count, 0))}</strong>
+            <span>Total games in period</span>
+          </p>
+          <div className="games-chart-periods" role="group" aria-label="Game breakdown">
+            {gameBreakdowns.map(({ value, label }) => (
+              <button type="button" className={`tab${breakdown === value ? ' active' : ''}`} key={value}
+                aria-pressed={breakdown === value} onClick={() => onBreakdownChange(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
       <div className="games-chart-selection">
         <p className="games-chart-value" aria-live="polite">
@@ -154,8 +188,8 @@ function DailyChart({ days, unit, title }: { days: Day[]; unit: 'game' | 'player
                 </>
               ) : (
                 <div className="daily-game-stack">
-                  {gameTypes.map(({ key }) => (
-                    <span data-game-type={key} key={key} style={{ height: `${getGameTypeCount(day, key) / ticks[0] * 100}%` }} />
+                  {series.map(({ key }) => (
+                    <span data-game-type={key} key={key} style={{ height: `${getGameTypeCount(day, key, breakdown) / ticks[0] * 100}%` }} />
                   ))}
                 </div>
               )}
@@ -174,6 +208,7 @@ export function DailyChartSection({ refreshKey, kind }: { refreshKey: number; ki
   const { title, hint, unit } = charts[kind];
   const headingId = `${kind}-chart-heading`;
   const [period, setPeriod] = useState<Period>('month');
+  const [breakdown, setBreakdown] = useState<GameBreakdown>('opponent');
   const [days, setDays] = useState<Day[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -206,7 +241,7 @@ export function DailyChartSection({ refreshKey, kind }: { refreshKey: number; ki
       {error ? <div className="error-box" role="alert">Could not load daily {kind}. {error}</div>
         : !days ? <p className="empty" role="status">Loading daily {kind}...</p>
         : days.length === 0 ? <p className="empty">No daily data for this period</p>
-        : <DailyChart days={days} unit={unit} title={title} />}
+        : <DailyChart days={days} unit={unit} title={title} breakdown={breakdown} onBreakdownChange={setBreakdown} />}
     </section>
   );
 }

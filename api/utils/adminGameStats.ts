@@ -1,4 +1,4 @@
-import { Game } from '../models/Game';
+import { Game, gameStartSources, type GameStartSource } from '../models/Game';
 
 const monthsByPeriod = { month: 1, quarter: 3, year: 12 };
 const dayMs = 24 * 60 * 60 * 1000;
@@ -31,7 +31,10 @@ export function getDailyStatsRange(period: StatsPeriod, now: Date) {
 
 export async function getDailyGameCounts(period: StatsPeriod, now = new Date()) {
   const { since, dates } = getDailyStatsRange(period, now);
-  const counts = await Game.aggregate<{ _id: string; count: number; withBot: number; betweenPlayers: number }>([
+  const startCounters = Object.fromEntries(gameStartSources.map(source => [
+    source, { $sum: { $cond: [{ $eq: ['$startedVia', source] }, 1, 0] } },
+  ]));
+  const counts = await Game.aggregate<{ _id: string; count: number; withBot: number; betweenPlayers: number } & Record<GameStartSource, number>>([
     {
       $match: {
         endedAt: { $gte: since, $lte: now },
@@ -43,13 +46,21 @@ export async function getDailyGameCounts(period: StatsPeriod, now = new Date()) 
         _id: { $dateToString: { date: '$endedAt', format: '%Y-%m-%d', timezone: 'Europe/Moscow' } },
         count: { $sum: 1 },
         withBot: { $sum: { $cond: [{ $eq: ['$vsBot', true] }, 1, 0] } },
-        betweenPlayers: { $sum: { $cond: [{ $eq: ['$vsBot', false] }, 1, 0] } }
+        betweenPlayers: { $sum: { $cond: [{ $eq: ['$vsBot', false] }, 1, 0] } },
+        ...startCounters
       }
     }
   ]);
   const countsByDate = new Map(counts.map(row => [row._id, row]));
   return dates.map(date => {
-    const { count = 0, withBot = 0, betweenPlayers = 0 } = countsByDate.get(date) ?? {};
-    return { date, count, withBot, betweenPlayers, unclassified: count - withBot - betweenPlayers };
+    const row = countsByDate.get(date);
+    const { count = 0, withBot = 0, betweenPlayers = 0 } = row ?? {};
+    const startCounts = Object.fromEntries(gameStartSources.map(source => [source, row?.[source] ?? 0]));
+    const knownStarts = Object.values(startCounts).reduce((total, count) => total + count, 0);
+    return {
+      date, count, withBot, betweenPlayers,
+      unclassified: count - withBot - betweenPlayers,
+      startedVia: { ...startCounts, unclassified: count - knownStarts }
+    };
   });
 }

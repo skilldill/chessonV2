@@ -13,7 +13,7 @@ import {
   TOURNAMENT_MIN_ROUND_DELAY_SECONDS
 } from './constants/tournament';
 import { User } from './models/User';
-import { Game } from './models/Game';
+import { Game, type GameStartSource } from './models/Game';
 import { GameAnalysis } from './models/GameAnalysis';
 import { Puzzle, type IPuzzleMoveData, type PuzzleStatus } from './models/Puzzle';
 import { Tournament } from './models/Tournament';
@@ -166,6 +166,7 @@ type Room = {
     users: Map<string, UserData>;
     spectators: Map<string, UserData>;
     initialFEN: string;
+    startedVia: GameStartSource;
     gameMode?: GameMode;
     excludedFromAnalysis?: boolean;
     excludedFromPuzzles?: boolean;
@@ -627,6 +628,7 @@ async function saveGameToDatabase(room: Room, roomId: string) {
         result: room.gameState.gameResult,
         gameMode: room.gameMode,
         vsBot: room.botSettings?.enabled === true,
+        startedVia: room.startedVia,
         excludedFromAnalysis: room.excludedFromAnalysis === true,
         excludedFromPuzzles: room.excludedFromPuzzles === true,
         timer: room.gameState.timer,
@@ -869,7 +871,7 @@ function generateGuestCatName(excludedNames: Set<string> = new Set()): string {
   return `${fallbackBase} ${suffix}`;
 }
 
-function createRoomWithConfig(rawConfig: any) {
+function createRoomWithConfig(rawConfig: any, source?: 'quickPlay' | 'quickPlayBot' | 'tournament') {
   const roomId = generateShortId();
   const timerConfig = parseTimerConfig(rawConfig);
   const currentPlayer = getCurrentPlayerFromFEN(timerConfig.currentFEN);
@@ -878,6 +880,7 @@ function createRoomWithConfig(rawConfig: any) {
     users: new Map(),
     spectators: new Map(),
     initialFEN: timerConfig.currentFEN,
+    startedVia: source ?? (timerConfig.botEnabled ? 'selectedBot' : 'friend'),
     gameMode: timerConfig.gameMode,
     excludedFromAnalysis: timerConfig.excludedFromAnalysis,
     excludedFromPuzzles: timerConfig.excludedFromPuzzles,
@@ -1499,7 +1502,7 @@ function generateTournamentSwissMatches(tournament: any) {
       increment,
       forceDisableAIhints: true,
       color: 'white'
-    });
+    }, 'tournament');
 
     const roundNumber = (tournament.rounds?.length || 0) + 1;
     const matchId = tournamentMatchId();
@@ -1582,7 +1585,7 @@ function createTournamentTieBreakMatch(tournament: any, playerA: any, playerB: a
     increment,
     forceDisableAIhints: true,
     color: 'white'
-  });
+  }, 'tournament');
 
   const matchId = tournamentMatchId();
   room.tournament = {
@@ -4394,7 +4397,7 @@ app.post('/api/random-match/join', async ({ body, headers, set }) => {
         blackTimer: totalTimeSeconds,
         increment: incrementSeconds,
         forceDisableAIhints: true
-      });
+      }, 'quickPlay');
 
       const assignment: RandomMatchAssignment = {
         roomId,
@@ -4432,7 +4435,7 @@ app.post('/api/random-match/join', async ({ body, headers, set }) => {
       botMoveTimeMs: 800,
       botName,
       botRoomMode: 'random_match'
-    });
+    }, 'quickPlayBot');
 
     const assignment: RandomMatchAssignment = {
       roomId,
@@ -5961,6 +5964,7 @@ app.ws('/ws/room', {
             users: new Map(),
             spectators: new Map(),
             initialFEN: currentFEN,
+            startedVia: 'friend',
             gameState: {
               gameType: undefined,
               tournamentId: undefined,
