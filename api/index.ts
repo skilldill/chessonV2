@@ -191,10 +191,15 @@ type Room = {
     };
 };
 
+type RandomMatchTimeControl = { timeMinutes: number; incrementSeconds: number };
+
 type RandomMatchQueueEntry = {
-  userId: string;
-  createdAt: number;
+  participantId: string;
+  userName: string;
+  timeControl: RandomMatchTimeControl;
   timeKey: string;
+  deadline: number;
+  fallbackTimer: ReturnType<typeof setTimeout>;
 };
 
 type RandomMatchAssignment = {
@@ -208,8 +213,8 @@ const roomCreationRequests = new RoomCreationRequests<ReturnType<typeof createRo
 const roomTimers = new Map<string, NodeJS.Timeout>();
 const roomLastActivity = new Map<string, number>(); // Время последней активности комнаты
 const userMessageCounts = new Map<string, { count: number, resetAt: number }>(); // Rate limiting для пользователей
-const randomMatchQueueByTime = new Map<string, RandomMatchQueueEntry[]>();
-const randomMatchUserToTimeKey = new Map<string, string>();
+const randomMatchQueueByTime = new Map<string, RandomMatchQueueEntry>();
+const randomMatchWaitingByUser = new Map<string, RandomMatchQueueEntry>();
 const randomMatchAssignments = new Map<string, RandomMatchAssignment>();
 const botMoveInProgressRooms = new Set<string>();
 const pendingBotRoomMoves = new Map<string, Promise<string>>();
@@ -243,7 +248,7 @@ const CLEANUP_INTERVAL = 60 * 60 * 1000; // Проверка каждый час
 const RATE_LIMIT_WINDOW = 1000; // 1 секунда
 const RATE_LIMIT_MAX_MESSAGES = 100; // Максимум сообщений в секунду
 const METRICS_RESET_INTERVAL = 1000; // Сброс счетчика сообщений в секунду каждую секунду
-const RANDOM_MATCH_QUEUE_ENTRY_TTL = 10 * 60 * 1000; // 10 минут
+const RANDOM_MATCH_WAIT_MS = 5000;
 const RANDOM_MATCH_ASSIGNMENT_TTL = 10 * 60 * 1000; // 10 минут
 const GUEST_CAT_WORDS = [
   "Mad",
@@ -705,7 +710,7 @@ function isManualBotRoom(room: Room): boolean {
   return room.botSettings?.enabled === true && room.botSettings.mode !== 'random_match';
 }
 
-function getRandomMatchTimeConfig(rawTimeMinutes?: unknown, rawIncrementSeconds?: unknown) {
+function getRandomMatchTimeConfig(rawTimeMinutes?: unknown, rawIncrementSeconds?: unknown): RandomMatchTimeControl {
   const parsedTimeMinutes = Number(rawTimeMinutes);
   const parsedIncrementSeconds = Number(rawIncrementSeconds);
 
@@ -723,31 +728,8 @@ function getRandomMatchTimeKey(timeMinutes: number, incrementSeconds: number): s
   return `${timeMinutes}+${incrementSeconds}`;
 }
 
-function getTotalRandomMatchQueueCount(): number {
-  let total = 0;
-  for (const queue of randomMatchQueueByTime.values()) {
-    total += queue.length;
-  }
-  return total;
-}
-
-function cleanupRandomMatchState() {
+function cleanupRandomMatchAssignments() {
   const now = Date.now();
-  randomMatchUserToTimeKey.clear();
-
-  for (const [timeKey, queue] of randomMatchQueueByTime.entries()) {
-    const filteredQueue = queue.filter((entry) => now - entry.createdAt <= RANDOM_MATCH_QUEUE_ENTRY_TTL);
-
-    if (filteredQueue.length === 0) {
-      randomMatchQueueByTime.delete(timeKey);
-    } else {
-      randomMatchQueueByTime.set(timeKey, filteredQueue);
-      for (const entry of filteredQueue) {
-        randomMatchUserToTimeKey.set(entry.userId, timeKey);
-      }
-    }
-  }
-
   for (const [userId, assignment] of randomMatchAssignments.entries()) {
     if (now - assignment.createdAt > RANDOM_MATCH_ASSIGNMENT_TTL) {
       randomMatchAssignments.delete(userId);
@@ -755,27 +737,69 @@ function cleanupRandomMatchState() {
   }
 }
 
-function removeUserFromRandomMatchQueue(userId: string) {
-  const existingTimeKey = randomMatchUserToTimeKey.get(userId);
-  if (!existingTimeKey) {
-    return;
+function getRandomMatchStatus(timeControl: RandomMatchTimeControl, participantId?: string) {
+  const timeKey = getRandomMatchTimeKey(timeControl.timeMinutes, timeControl.incrementSeconds);
+  const assignment = participantId ? randomMatchAssignments.get(participantId) : undefined;
+  const waiting = participantId ? randomMatchWaitingByUser.get(participantId) : undefined;
+  const room = assignment?.timeKey === timeKey ? rooms.get(assignment.roomId) : undefined;
+  const roomId = room && !room.gameState.gameEnded ? assignment?.roomId : undefined;
+
+  return {
+    success: true,
+    status: roomId ? 'matched' : (waiting?.timeKey === timeKey ? 'waiting' : 'idle'),
+    roomId,
+    queueCountForTimeControl: Number(randomMatchQueueByTime.has(timeKey)),
+    totalPlayersInRandomQueue: randomMatchQueueByTime.size,
+    timeControl
+  };
+}
+
+function removeUserFromRandomMatchQueue(participantId: string) {
+  const entry = randomMatchWaitingByUser.get(participantId);
+  if (!entry) return;
+
+  clearTimeout(entry.fallbackTimer);
+  randomMatchWaitingByUser.delete(participantId);
+  randomMatchQueueByTime.delete(entry.timeKey);
+}
+
+function startRandomMatchWithBot(entry: RandomMatchQueueEntry) {
+  removeUserFromRandomMatchQueue(entry.participantId);
+  try {
+    const timeSeconds = entry.timeControl.timeMinutes * 60;
+    const { roomId } = createRoomWithConfig({
+      whiteTimer: timeSeconds,
+      blackTimer: timeSeconds,
+      increment: entry.timeControl.incrementSeconds,
+      forceDisableAIhints: true,
+      vsBot: true,
+      botDifficulty: 'medium',
+      botMoveTimeMs: 800,
+      botName: generateGuestCatName(new Set([entry.userName])),
+      botRoomMode: 'random_match'
+    }, 'quickPlayBot');
+
+    randomMatchAssignments.set(entry.participantId, { roomId, createdAt: Date.now(), timeKey: entry.timeKey });
+  } catch (error) {
+    console.error('Random match bot fallback error:', error);
   }
+}
 
-  const queue = randomMatchQueueByTime.get(existingTimeKey);
-  if (!queue) {
-    randomMatchUserToTimeKey.delete(userId);
-    return;
-  }
-
-  const filteredQueue = queue.filter((entry) => entry.userId !== userId);
-
-  if (filteredQueue.length === 0) {
-    randomMatchQueueByTime.delete(existingTimeKey);
-  } else {
-    randomMatchQueueByTime.set(existingTimeKey, filteredQueue);
-  }
-
-  randomMatchUserToTimeKey.delete(userId);
+function enqueueRandomMatch(participant: { participantId: string; userName: string }, timeControl: RandomMatchTimeControl, timeKey: string) {
+  const entry: RandomMatchQueueEntry = {
+    ...participant,
+    timeControl,
+    timeKey,
+    deadline: performance.now() + RANDOM_MATCH_WAIT_MS,
+    fallbackTimer: setTimeout(() => {
+      if (randomMatchWaitingByUser.get(participant.participantId) === entry) {
+        startRandomMatchWithBot(entry);
+      }
+    }, RANDOM_MATCH_WAIT_MS)
+  };
+  // The next player with this time control matches immediately, so only one waits at a time.
+  randomMatchQueueByTime.set(timeKey, entry);
+  randomMatchWaitingByUser.set(entry.participantId, entry);
 }
 
 function parseTimerConfig(rawConfig: any) {
@@ -4337,8 +4361,6 @@ app.delete('/api/admin/users/:id', async ({ headers, params, set }) => {
 
 app.post('/api/random-match/join', async ({ body, headers, set }) => {
   try {
-    cleanupRandomMatchState();
-
     let payload: any = {};
     if (typeof body === 'string') {
       try {
@@ -4362,35 +4384,18 @@ app.post('/api/random-match/join', async ({ body, headers, set }) => {
       };
     }
 
-    const { timeMinutes, incrementSeconds } = getRandomMatchTimeConfig(payload.timeMinutes, payload.incrementSeconds);
+    cleanupRandomMatchAssignments();
+    const timeControl = getRandomMatchTimeConfig(payload.timeMinutes, payload.incrementSeconds);
+    const { timeMinutes, incrementSeconds } = timeControl;
     const timeKey = getRandomMatchTimeKey(timeMinutes, incrementSeconds);
-
-    const existingAssignment = randomMatchAssignments.get(participant.participantId);
-    if (existingAssignment) {
-      return {
-        success: true,
-        status: 'matched',
-        roomId: existingAssignment.roomId,
-        queueCountForTimeControl: randomMatchQueueByTime.get(existingAssignment.timeKey)?.length ?? 0,
-        totalPlayersInRandomQueue: getTotalRandomMatchQueueCount(),
-        timeControl: { timeMinutes, incrementSeconds }
-      };
-    }
+    const currentStatus = getRandomMatchStatus(timeControl, participant.participantId);
+    if (currentStatus.status !== 'idle') return currentStatus;
 
     removeUserFromRandomMatchQueue(participant.participantId);
+    randomMatchAssignments.delete(participant.participantId);
 
-    const queue = randomMatchQueueByTime.get(timeKey) ?? [];
-    const opponent = queue.find((entry) => entry.userId !== participant.participantId);
-
-    if (opponent) {
-      const filteredQueue = queue.filter((entry) => entry.userId !== opponent.userId);
-      if (filteredQueue.length === 0) {
-        randomMatchQueueByTime.delete(timeKey);
-      } else {
-        randomMatchQueueByTime.set(timeKey, filteredQueue);
-      }
-      randomMatchUserToTimeKey.delete(opponent.userId);
-
+    const opponent = randomMatchQueueByTime.get(timeKey);
+    if (opponent && opponent.deadline > performance.now()) {
       const totalTimeSeconds = timeMinutes * 60;
       const { roomId } = createRoomWithConfig({
         whiteTimer: totalTimeSeconds,
@@ -4399,59 +4404,20 @@ app.post('/api/random-match/join', async ({ body, headers, set }) => {
         forceDisableAIhints: true
       }, 'quickPlay');
 
+      removeUserFromRandomMatchQueue(opponent.participantId);
       const assignment: RandomMatchAssignment = {
         roomId,
         createdAt: Date.now(),
         timeKey
       };
       randomMatchAssignments.set(participant.participantId, assignment);
-      randomMatchAssignments.set(opponent.userId, assignment);
-
-      return {
-        success: true,
-        status: 'matched',
-        roomId,
-        queueCountForTimeControl: randomMatchQueueByTime.get(timeKey)?.length ?? 0,
-        totalPlayersInRandomQueue: getTotalRandomMatchQueueCount(),
-        timeControl: { timeMinutes, incrementSeconds }
-      };
+      randomMatchAssignments.set(opponent.participantId, assignment);
+    } else {
+      if (opponent) startRandomMatchWithBot(opponent);
+      enqueueRandomMatch(participant, timeControl, timeKey);
     }
 
-    // Fallback: if no human opponent is waiting, add a short "searching" delay
-    // before starting a game vs bot so quick play feels natural.
-    const botMatchDelayMs = 900 + Math.floor(Math.random() * 900); // 900-1800ms
-    await new Promise((resolve) => setTimeout(resolve, botMatchDelayMs));
-
-    // Start a game vs bot.
-    const totalTimeSeconds = timeMinutes * 60;
-    const botName = generateGuestCatName(new Set([participant.userName]));
-    const { roomId } = createRoomWithConfig({
-      whiteTimer: totalTimeSeconds,
-      blackTimer: totalTimeSeconds,
-      increment: incrementSeconds,
-      forceDisableAIhints: true,
-      vsBot: true,
-      botDifficulty: 'medium',
-      botMoveTimeMs: 800,
-      botName,
-      botRoomMode: 'random_match'
-    }, 'quickPlayBot');
-
-    const assignment: RandomMatchAssignment = {
-      roomId,
-      createdAt: Date.now(),
-      timeKey
-    };
-    randomMatchAssignments.set(participant.participantId, assignment);
-
-    return {
-      success: true,
-      status: 'matched',
-      roomId,
-      queueCountForTimeControl: randomMatchQueueByTime.get(timeKey)?.length ?? 0,
-      totalPlayersInRandomQueue: getTotalRandomMatchQueueCount(),
-      timeControl: { timeMinutes, incrementSeconds }
-    };
+    return getRandomMatchStatus(timeControl, participant.participantId);
   } catch (error: any) {
     console.error('Random match join error:', error);
     set.status = 500;
@@ -4921,29 +4887,17 @@ app.post('/api/tournaments/:id/decline-tie-break', async ({ params, headers, set
 
 app.get('/api/random-match/status', async ({ query, headers, set }) => {
   try {
-    cleanupRandomMatchState();
-
-    const { timeMinutes, incrementSeconds } = getRandomMatchTimeConfig(
+    const timeControl = getRandomMatchTimeConfig(
       (query as any)?.timeMinutes,
       (query as any)?.incrementSeconds
     );
-    const timeKey = getRandomMatchTimeKey(timeMinutes, incrementSeconds);
 
     const participant = await getRandomMatchParticipant(
       headers as Record<string, string | undefined>,
       (query as any)?.guestId
     );
-    const assignment = participant ? randomMatchAssignments.get(participant.participantId) : undefined;
-    const isInQueue = participant ? randomMatchUserToTimeKey.has(participant.participantId) : false;
-
-    return {
-      success: true,
-      status: assignment ? 'matched' : (isInQueue ? 'waiting' : 'idle'),
-      roomId: assignment?.roomId,
-      queueCountForTimeControl: randomMatchQueueByTime.get(timeKey)?.length ?? 0,
-      totalPlayersInRandomQueue: getTotalRandomMatchQueueCount(),
-      timeControl: { timeMinutes, incrementSeconds }
-    };
+    cleanupRandomMatchAssignments();
+    return getRandomMatchStatus(timeControl, participant?.participantId);
   } catch (error: any) {
     console.error('Random match status error:', error);
     set.status = 500;
@@ -4956,8 +4910,6 @@ app.get('/api/random-match/status', async ({ query, headers, set }) => {
 
 app.delete('/api/random-match/leave', async ({ headers, query, set }) => {
   try {
-    cleanupRandomMatchState();
-
     const participant = await getRandomMatchParticipant(
       headers as Record<string, string | undefined>,
       (query as any)?.guestId
@@ -4971,7 +4923,7 @@ app.delete('/api/random-match/leave', async ({ headers, query, set }) => {
     return {
       success: true,
       status: 'left',
-      totalPlayersInRandomQueue: getTotalRandomMatchQueueCount()
+      totalPlayersInRandomQueue: randomMatchQueueByTime.size
     };
   } catch (error: any) {
     console.error('Random match leave error:', error);

@@ -73,8 +73,8 @@ const QuickPlayWaitingScreen: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [playersInRandomQueue, setPlayersInRandomQueue] = useState(0);
   const [playersInCurrentTimeControl, setPlayersInCurrentTimeControl] = useState(0);
-  const didLeaveQueueRef = useRef(false);
-  const matchedRoomRef = useRef<string | null>(null);
+  const cancelSearchRef = useRef<() => Promise<void>>(async () => {});
+  const pendingLeaveRef = useRef(Promise.resolve());
 
   const joinQueue = async () => {
     const response = await fetch(`${API_PREFIX}/random-match/join`, {
@@ -95,12 +95,11 @@ const QuickPlayWaitingScreen: React.FC = () => {
   };
 
   const leaveQueue = async () => {
-    if (didLeaveQueueRef.current) return;
-    didLeaveQueueRef.current = true;
     try {
       await fetch(`${API_PREFIX}/random-match/leave?guestId=${guestIdRef.current}`, {
         method: "DELETE",
         credentials: "include",
+        keepalive: true,
       });
     } catch (leaveError) {
       console.error("Failed to leave random queue:", leaveError);
@@ -108,8 +107,21 @@ const QuickPlayWaitingScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    let isMounted = true;
-    let pollIntervalId: number | null = null;
+    let active = true;
+    let matched = false;
+    let pollTimeoutId: number | undefined;
+    let joinRequest: Promise<RandomMatchResponse> | undefined;
+
+    const cancelSearch = () => {
+      if (!active) return pendingLeaveRef.current;
+      active = false;
+      window.clearTimeout(pollTimeoutId);
+      if (joinRequest && !matched) {
+        pendingLeaveRef.current = joinRequest.catch(() => undefined).then(leaveQueue);
+      }
+      return pendingLeaveRef.current;
+    };
+    cancelSearchRef.current = cancelSearch;
 
     const handleServerResponse = (data: RandomMatchResponse) => {
       if (typeof data.totalPlayersInRandomQueue === "number") {
@@ -125,49 +137,57 @@ const QuickPlayWaitingScreen: React.FC = () => {
         );
         localStorage.removeItem("gameData");
         localStorage.setItem(QUICK_PLAY_ROOM_ID_KEY, data.roomId);
-        matchedRoomRef.current = data.roomId;
+        matched = true;
         history.replace(`/game/${data.roomId}`);
+        return false;
       }
+
+      if (!data.success || data.status !== "waiting") {
+        setError(data.error || t("quick.failedJoinQueue"));
+        return false;
+      }
+      return true;
+    };
+
+    const pollStatus = async () => {
+      try {
+        const statusData = await fetchStatus();
+        if (!active || !handleServerResponse(statusData)) return;
+      } catch (pollError) {
+        console.error("Random queue poll failed:", pollError);
+      }
+      if (active) pollTimeoutId = window.setTimeout(pollStatus, 1000);
     };
 
     const startMatching = async () => {
+      await pendingLeaveRef.current;
+      if (!active) return;
+
       try {
+        setIsJoining(true);
         setError(null);
-        const joinData = await joinQueue();
-        if (!isMounted) return;
-        if (!joinData.success) {
-          setError(joinData.error || t("quick.failedJoinQueue"));
-          return;
+        joinRequest = joinQueue();
+        const joinData = await joinRequest;
+        if (active && handleServerResponse(joinData)) {
+          pollTimeoutId = window.setTimeout(pollStatus, 1000);
         }
-        handleServerResponse(joinData);
-        pollIntervalId = window.setInterval(async () => {
-          try {
-            const statusData = await fetchStatus();
-            if (!isMounted) return;
-            handleServerResponse(statusData);
-          } catch (pollError) {
-            console.error("Random queue poll failed:", pollError);
-          }
-        }, 3000);
       } catch (joinError) {
         console.error("Failed to join random queue:", joinError);
-        if (isMounted) setError(t("quick.failedConnectQueue"));
+        if (active) setError(t("quick.failedConnectQueue"));
       } finally {
-        if (isMounted) setIsJoining(false);
+        if (active) setIsJoining(false);
       }
     };
 
-    startMatching();
+    void startMatching();
 
     return () => {
-      isMounted = false;
-      if (pollIntervalId) clearInterval(pollIntervalId);
-      if (!matchedRoomRef.current) leaveQueue();
+      void cancelSearch();
     };
   }, [history, incrementSeconds, t, timeMinutes]);
 
   const leave = async () => {
-    await leaveQueue();
+    await cancelSearchRef.current();
     window.location.href = "/main";
   }
 
