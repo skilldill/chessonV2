@@ -2,7 +2,7 @@ import { AppTopBar } from "../../components/AppTopBar/AppTopBar";
 import { useState } from "react";
 import { Link, useHistory } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { modes, nextPuzzle, readResults, RESULT_LIMIT, type PuzzleMode } from "../../utils/puzzleTraining";
+import { modes, nextPuzzle, readResults, type PuzzleMode } from "../../utils/puzzleTraining";
 
 const tones = { all: "purple", easy: "green", medium: "yellow", hard: "rose", progressive: "blue" };
 
@@ -21,47 +21,28 @@ function ModeIcon({ mode }: { mode: PuzzleMode }) {
   );
 }
 
+const MIN_RESULTS_FOR_ACCURACY = 10;
+
 function Accuracy() {
   const { t } = useTranslation();
   const results = readResults();
-  const clean = results.filter(Boolean).length;
-  const percent = results.length ? Math.round(clean * 100 / results.length) : null;
+  const percent = results.length >= MIN_RESULTS_FOR_ACCURACY
+    ? Math.round(results.filter(Boolean).length * 100 / results.length)
+    : null;
 
   return (
-    <section className="winter-card flex flex-col justify-between gap-3 p-4 sm:gap-5 sm:p-7" data-tone="green">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold">{t("puzzles.accuracy")}</h2>
-        <span className="text-sm text-white/65">{t("puzzles.recent", { count: RESULT_LIMIT })}</span>
-      </div>
-      <div className="flex items-center justify-around gap-4">
-        <div className="relative grid w-[32%] max-w-40 shrink-0 place-items-center">
-          <svg className="w-full" viewBox="0 0 140 140" aria-hidden="true">
-            {Array.from({ length: RESULT_LIMIT }, (_, i) => (
-              <path key={i} d="M70 5v10" transform={`rotate(${i * 360 / RESULT_LIMIT} 70 70)`}
-                strokeWidth="6" strokeLinecap="round"
-                stroke={results[i] === undefined ? "#ffffff26" : results[i] ? "#74e6bd" : "#fc8fa3"} />
-            ))}
-          </svg>
-          <strong className="absolute text-3xl tracking-tight sm:text-4xl">
-            {percent ?? "—"}{percent !== null && <span className="ml-0.5 text-[0.62em] text-white/65">%</span>}
-          </strong>
-        </div>
-        <dl className="grid w-full max-w-58 gap-2 text-sm sm:text-base">
-          {[
-            [t("puzzles.clean"), clean, "bg-[#74e6bd]"],
-            [t("puzzles.assisted"), results.length - clean, "bg-[#fc8fa3]"],
-          ].map(([label, count, color]) => (
-            <div key={label} className="flex items-center justify-between gap-2">
-              <dt className="flex items-center gap-2 text-white/85">
-                <span className={`size-2 shrink-0 rounded-full ${color}`} />{label}
-              </dt>
-              <dd className="font-semibold tabular-nums">{count}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-      <p className="border-t border-white/10 pt-3 text-[13px] leading-5 sm:pt-4 sm:text-sm text-white/65">{t("puzzles.accuracyInfo")}</p>
-    </section>
+    <div className="winter-card flex min-h-16 items-center justify-between gap-3 px-4 py-3 sm:min-h-20 sm:px-5" data-tone="green">
+      {percent === null ? (
+        <p className="text-balance text-base font-medium sm:text-lg">
+          {t("puzzles.accuracyPrompt", { count: MIN_RESULTS_FOR_ACCURACY })}
+        </p>
+      ) : (
+        <>
+          <h2 className="text-lg font-semibold sm:text-xl">{t("puzzles.accuracy")}</h2>
+          <strong className="text-3xl tracking-tight tabular-nums sm:text-4xl">{percent}%</strong>
+        </>
+      )}
+    </div>
   );
 }
 
