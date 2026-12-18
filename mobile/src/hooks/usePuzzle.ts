@@ -4,6 +4,7 @@ import { JSChessEngine } from "react-chessboard-ui";
 import { API_PREFIX } from "../constants/api";
 import type { ChessColor, MoveData } from "../types";
 import type { Puzzle } from "../types/puzzle";
+import { recordResult } from "../utils/puzzleTraining";
 import { isPuzzlePlayable } from "../utils/puzzleValidation";
 
 type PuzzleStatus = "idle" | "loading" | "ready" | "error";
@@ -12,7 +13,7 @@ type PuzzleMessage = "incorrect" | "solved" | null;
 const WRONG_MOVE_RESET_MS = 1500;
 const SYSTEM_MOVE_DELAY_MS = 1000;
 
-export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzleId: string) => void } = {}) {
+export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzleId: string, unavailable?: boolean) => void } = {}) {
   const { onInvalidPuzzle } = options;
   const { t } = useTranslation();
   const [status, setStatus] = useState<PuzzleStatus>("idle");
@@ -29,6 +30,7 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
   const [isLocked, setIsLocked] = useState(false);
   const resetTimeoutRef = useRef<number | null>(null);
   const systemMoveTimeoutRef = useRef<number | null>(null);
+  const cleanAttempt = useRef(true);
   const completionReportedRef = useRef(false);
 
   const playerColor: ChessColor = puzzle?.sideToMove ?? "white";
@@ -52,7 +54,7 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
     }
   }, []);
 
-  const loadPuzzle = useCallback(async () => {
+  const loadPuzzle = useCallback(async (signal?: AbortSignal) => {
     if (!puzzleId) return;
 
     clearResetTimeout();
@@ -65,9 +67,14 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
     setHintArrow(null);
 
     try {
-      const response = await fetch(`${API_PREFIX}/puzzles/${puzzleId}`);
+      const response = await fetch(`${API_PREFIX}/puzzles/${puzzleId}`, { signal });
       const data = await response.json();
 
+      if (signal?.aborted) return;
+      if (response.status === 404 && onInvalidPuzzle) {
+        onInvalidPuzzle(puzzleId, true);
+        return;
+      }
       if (!response.ok || !data.success) {
         throw new Error(data.error || t("puzzles.loadError"));
       }
@@ -78,6 +85,7 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
         return;
       }
 
+      cleanAttempt.current = true;
       completionReportedRef.current = false;
       setPuzzle(loadedPuzzle);
       setBoardFen(loadedPuzzle.initialFEN);
@@ -87,14 +95,17 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
       setBoardResetVersion((value) => value + 1);
       setStatus("ready");
     } catch (loadError) {
+      if (signal?.aborted) return;
       setStatus("error");
       setError(loadError instanceof Error ? loadError.message : t("puzzles.loadError"));
     }
   }, [clearResetTimeout, clearSystemMoveTimeout, onInvalidPuzzle, puzzleId, t]);
 
   useEffect(() => {
-    void loadPuzzle();
+    const controller = new AbortController();
+    void loadPuzzle(controller.signal);
     return () => {
+      controller.abort();
       clearResetTimeout();
       clearSystemMoveTimeout();
     };
@@ -114,6 +125,7 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
 
     if (!expected || !isSameMove(moveData, expected)) {
       setIsLocked(true);
+      cleanAttempt.current = false;
       setMessage("incorrect");
       clearResetTimeout();
 
@@ -141,6 +153,7 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
       setIsLocked(true);
       if (!completionReportedRef.current) {
         completionReportedRef.current = true;
+        recordResult(cleanAttempt.current);
         void reportPuzzleCompletion(puzzle.id, nextHistory).catch(() => undefined);
       }
       return;
@@ -182,6 +195,7 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
       return;
     }
 
+    cleanAttempt.current = false;
     setHintArrow({
       from: expectedMove.from,
       to: expectedMove.to,

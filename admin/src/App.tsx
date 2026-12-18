@@ -418,6 +418,7 @@ function App() {
 
         {activeTab === 'overview' && <DailyChartSection kind="games" refreshKey={refreshKey} />}
         {activeTab === 'overview' && <DailyChartSection kind="players" refreshKey={refreshKey} />}
+        {activeTab === 'overview' && <DailyChartSection kind="puzzles" refreshKey={refreshKey} />}
 
         {activeTab === 'analyses' && (
           <GameAnalysesSection
@@ -428,8 +429,6 @@ function App() {
         )}
 
         {activeTab === 'tournaments' && <TournamentsSection refreshKey={refreshKey} />}
-
-        {activeTab === 'puzzles' && <DailyChartSection kind="puzzles" refreshKey={refreshKey} />}
 
         {activeTab === 'puzzles' && <section className="users-section">
           <div className="users-toolbar">

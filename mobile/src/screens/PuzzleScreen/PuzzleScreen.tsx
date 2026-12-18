@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useHistory, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChessBoard } from "react-chessboard-ui";
 import { API_PREFIX } from "../../constants/api";
@@ -9,9 +9,8 @@ import { HistoryMoves } from "../../components/HistoryMoves/HistoryMoves";
 import { useAppearance } from "../../hooks/useAppearance";
 import { useCellSize } from "../../hooks/useCellSize";
 import { usePuzzle } from "../../hooks/usePuzzle";
-import { getPuzzleExcludeParam, getRecentPuzzleIds, rememberRecentPuzzleId } from "../../utils/recentPuzzles";
+import { usePuzzleSeries } from "../../hooks/usePuzzleSeries";
 import type { MoveData } from "../../types";
-import type { PuzzleListItem } from "../../types/puzzle";
 
 import AiIconPNG from "../../assets/ai-icon.png";
 import CrossMarkRedPNG from "../../assets/cross-mark.png";
@@ -19,38 +18,12 @@ import CrossMarkRedPNG from "../../assets/cross-mark.png";
 export function PuzzleScreen() {
   const { t } = useTranslation();
   const { puzzleId } = useParams<{ puzzleId: string }>();
-  const history = useHistory();
   const cellSize = useCellSize();
   const { chessboardTheme } = useAppearance();
   const themeConfig = CHESSBOARD_THEMES[chessboardTheme];
-  const [nextPuzzleId, setNextPuzzleId] = useState<string | null>(null);
+  const { series, advance, leave: handleLeave, onInvalidPuzzle, error: pickError } = usePuzzleSeries(puzzleId);
   const [ratingStatus, setRatingStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [hasRated, setHasRated] = useState(false);
-  const invalidPuzzleIdsRef = useRef(new Set<string>());
-  const handleInvalidPuzzle = useCallback(async (invalidPuzzleId: string) => {
-    invalidPuzzleIdsRef.current.add(invalidPuzzleId);
-
-    void fetch(`${API_PREFIX}/puzzles/${invalidPuzzleId}/report-invalid`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: "Client validation failed before puzzle render" }),
-    }).catch(() => undefined);
-
-    try {
-      const exclude = getPuzzleExcludeParam([...invalidPuzzleIdsRef.current]);
-      const response = await fetch(`${API_PREFIX}/puzzles/random?status=draft,published&exclude=${exclude}`);
-      const data = await response.json();
-
-      if (response.ok && data.success && data.puzzle?.id && data.puzzle.id !== puzzleId) {
-        history.replace(`/puzzles/${data.puzzle.id}`);
-        return;
-      }
-    } catch {
-      // Keep the fallback below.
-    }
-
-    history.replace("/puzzles");
-  }, [history, puzzleId]);
   const {
     status,
     error,
@@ -67,7 +40,7 @@ export function PuzzleScreen() {
     submitMove,
     requestHint,
     reload,
-  } = usePuzzle(puzzleId, { onInvalidPuzzle: handleInvalidPuzzle });
+  } = usePuzzle(puzzleId, { onInvalidPuzzle });
 
   const reverseBoard = playerColor === "black";
   const initialBoardFen = boardFen || puzzle?.initialFEN || "";
@@ -84,73 +57,13 @@ export function PuzzleScreen() {
   }, [hintArrow, playerColor]);
 
   useEffect(() => {
-    let ignore = false;
-
-    async function loadNextPuzzle() {
-      try {
-        const response = await fetch(`${API_PREFIX}/puzzles?status=draft,published&limit=100`);
-        const data = await response.json();
-        if (!response.ok || !data.success) return;
-
-        const recentPuzzleIds = new Set(getRecentPuzzleIds());
-        const puzzles = (data.puzzles as PuzzleListItem[]).filter((item) => item.id !== puzzleId && !recentPuzzleIds.has(item.id));
-        const currentIndex = puzzles.findIndex((item) => item.id === puzzleId);
-        const nextPuzzle = currentIndex >= 0
-          ? puzzles[currentIndex + 1] ?? puzzles.find((item) => item.id !== puzzleId)
-          : puzzles.find((item) => item.id !== puzzleId);
-
-        if (!ignore) {
-          setNextPuzzleId(nextPuzzle?.id ?? null);
-        }
-      } catch {
-        if (!ignore) {
-          setNextPuzzleId(null);
-        }
-      }
-    }
-
-    void loadNextPuzzle();
-    return () => {
-      ignore = true;
-    };
-  }, [puzzleId]);
-
-  useEffect(() => {
     setRatingStatus("idle");
     setHasRated(false);
-    invalidPuzzleIdsRef.current.delete(puzzleId);
-    rememberRecentPuzzleId(puzzleId);
   }, [puzzleId]);
 
-  const handleLeave = useCallback(() => {
-    history.push("/main");
-  }, [history]);
-
   const handleNextPuzzle = useCallback(() => {
-    async function openRandomPuzzle() {
-      try {
-        const exclude = getPuzzleExcludeParam([puzzleId]);
-        const response = await fetch(`${API_PREFIX}/puzzles/random?status=draft,published&exclude=${exclude}`);
-        const data = await response.json();
-
-        if (response.ok && data.success && data.puzzle?.id) {
-          history.push(`/puzzles/${data.puzzle.id}`);
-          return;
-        }
-      } catch {
-        // fallback below
-      }
-
-      if (nextPuzzleId) {
-        history.push(`/puzzles/${nextPuzzleId}`);
-        return;
-      }
-
-      history.push("/puzzles");
-    }
-
-    void openRandomPuzzle();
-  }, [history, nextPuzzleId, puzzleId]);
+    void advance(isSolved);
+  }, [advance, isSolved]);
 
   const handleRatePuzzle = useCallback(async (rating: "like" | "dislike") => {
     if (!puzzle || hasRated) {
@@ -207,6 +120,17 @@ export function PuzzleScreen() {
     [leaveControl, nextControl],
   );
 
+  if (pickError) {
+    return (
+      <div role="alert" className="flex h-screen flex-col items-center justify-center gap-5 p-6 text-center text-white">
+        <p>{pickError}</p>
+        <button type="button" className="rounded-xl bg-white/10 px-5 py-3" onClick={handleLeave}>
+          {t("puzzles.backToPuzzles")}
+        </button>
+      </div>
+    );
+  }
+
   if (status === "loading" || status === "idle") {
     return (
       <div className="flex h-screen items-center justify-center bg-back-primary text-white">
@@ -224,12 +148,19 @@ export function PuzzleScreen() {
         <button className="rounded-md bg-white px-4 py-2 text-sm font-semibold text-black" onClick={() => void reload()}>
           {t("puzzles.retry")}
         </button>
+        <button type="button" onClick={handleLeave}>{t("puzzles.backToPuzzles")}</button>
       </div>
     );
   }
 
   return (
     <div className="grid grid-rows-[1fr_56px] h-full bg-back-primary" style={{ height: window.innerHeight }}>
+      <button type="button" onClick={handleLeave} aria-label={t("puzzles.backToPuzzles")}
+        className="fixed top-3 left-3 z-30 flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-black/70 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-800">
+        <span aria-hidden="true">←</span>
+        {series.mode === "progressive" && <span>№ {series.solved + 1} ·</span>}
+        {t(`puzzles.mode.${puzzle.difficulty}`)}
+      </button>
       <div className="flex flex-col h-full justify-center">
         <HistoryMoves moves={movesHistory} />
         <div className="relative">
@@ -257,12 +188,12 @@ export function PuzzleScreen() {
 
           {message === "solved" && (
             <div
-              className="fixed inset-x-4 top-4 z-50 rounded-md border border-[#9BE3CF]/40 bg-[#15866e]/95 px-4 py-3 text-center text-sm font-semibold text-white shadow-lg"
+              className="fixed inset-x-4 top-15 z-50 rounded-md border border-[#9BE3CF]/40 bg-[#15866e]/95 px-4 py-3 text-center text-sm font-semibold text-white shadow-lg"
               onClick={(event) => event.stopPropagation()}
               onMouseDown={(event) => event.stopPropagation()}
               onPointerDown={(event) => event.stopPropagation()}
             >
-              <div className="text-2xl">{t("puzzles.solved")}</div>
+              <div className="text-xl">{t("puzzles.solved")}</div>
 
               {hasRated ? (
                 <div className="mt-3 flex flex-col items-center gap-3">
@@ -277,13 +208,13 @@ export function PuzzleScreen() {
                 </div>
               ) : (
                 <>
-                  <div className="mt-3 text-xl text-white/85">{t("puzzles.ratePrompt")}</div>
-                  <div className="mt-5 flex justify-center gap-3">
+                  <div className="mt-1 text-base text-white/85">{t("puzzles.ratePrompt")}</div>
+                  <div className="mt-3 flex justify-center gap-3">
                     <button
                       type="button"
                       onClick={() => void handleRatePuzzle("like")}
                       disabled={ratingStatus === "sending"}
-                      className="flex flex-1 h-14 w-16 items-center justify-center rounded-xl bg-white/15 text-3xl active:scale-95 disabled:opacity-60"
+                      className="flex flex-1 h-11 w-16 items-center justify-center rounded-xl bg-white/15 text-3xl active:scale-95 disabled:opacity-60"
                     >
                       👍
                     </button>
@@ -291,7 +222,7 @@ export function PuzzleScreen() {
                       type="button"
                       onClick={() => void handleRatePuzzle("dislike")}
                       disabled={ratingStatus === "sending"}
-                      className="flex flex-1 h-14 w-16 items-center justify-center rounded-xl bg-white/15 text-3xl active:scale-95 disabled:opacity-60"
+                      className="flex flex-1 h-11 w-16 items-center justify-center rounded-xl bg-white/15 text-3xl active:scale-95 disabled:opacity-60"
                     >
                       👎
                     </button>

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useHistory, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, useParams } from "react-router-dom";
 import { ChessBoard, JSChessEngine } from "react-chessboard-ui";
 import { ChessboardWrap } from "../../components/ChessboardWrap/ChessboardWrap";
 import { GameScreenControls } from "../../components/GameScreenControls/GameScreenControls";
@@ -9,9 +9,8 @@ import { API_PREFIX } from "../../constants/api";
 import { useAppearance } from "../../hooks/useAppearance";
 import { usePuzzle } from "../../hooks/usePuzzle";
 import { useScreenHeightForChessboard } from "../../hooks/useScreenHeightForChessboard";
-import { getPuzzleExcludeParam, getRecentPuzzleIds, rememberRecentPuzzleId } from "../../utils/recentPuzzles";
+import { usePuzzleSeries } from "../../hooks/usePuzzleSeries";
 import type { MoveData } from "../../types";
-import type { PuzzleListItem } from "../../types/puzzle";
 
 import AiIconPNG from "../../assets/ai-icon.png";
 import CrossMarkRedPNG from "../../assets/cross-mark.png";
@@ -20,40 +19,14 @@ import { useTranslation } from "react-i18next";
 export function PuzzleScreen() {
   const { t } = useTranslation();
   const { puzzleId } = useParams<{ puzzleId: string }>();
-  const history = useHistory();
   const { chessboardTheme } = useAppearance();
   const gridColsClass = useScreenHeightForChessboard();
   const chessboardConfig = getChessboardConfig(chessboardTheme);
-  const [nextPuzzleId, setNextPuzzleId] = useState<string | null>(null);
+  const { series, advance, leave: handleLeave, onInvalidPuzzle, error: pickError } = usePuzzleSeries(puzzleId);
   const [ratingStatus, setRatingStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [hasRated, setHasRated] = useState(false);
   const [isHistoryMode, setIsHistoryMode] = useState(false);
   const [selectedHistoryMove, setSelectedHistoryMove] = useState<MoveData>();
-  const invalidPuzzleIdsRef = useRef(new Set<string>());
-  const handleInvalidPuzzle = useCallback(async (invalidPuzzleId: string) => {
-    invalidPuzzleIdsRef.current.add(invalidPuzzleId);
-
-    void fetch(`${API_PREFIX}/puzzles/${invalidPuzzleId}/report-invalid`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: "Client validation failed before puzzle render" }),
-    }).catch(() => undefined);
-
-    try {
-      const exclude = getPuzzleExcludeParam([...invalidPuzzleIdsRef.current]);
-      const response = await fetch(`${API_PREFIX}/puzzles/random?status=draft,published&exclude=${exclude}`);
-      const data = await response.json();
-
-      if (response.ok && data.success && data.puzzle?.id && data.puzzle.id !== puzzleId) {
-        history.replace(`/puzzles/${data.puzzle.id}`);
-        return;
-      }
-    } catch {
-      // Keep the fallback below.
-    }
-
-    history.replace("/puzzles");
-  }, [history, puzzleId]);
   const {
     status,
     error,
@@ -70,7 +43,7 @@ export function PuzzleScreen() {
     submitMove,
     requestHint,
     reload,
-  } = usePuzzle(puzzleId, { onInvalidPuzzle: handleInvalidPuzzle });
+  } = usePuzzle(puzzleId, { onInvalidPuzzle });
 
   const reverseBoard = playerColor === "black";
   const initialBoardFen = boardFen || puzzle?.initialFEN || "";
@@ -100,76 +73,15 @@ export function PuzzleScreen() {
   }, [playerColor, selectedHistoryMove]);
 
   useEffect(() => {
-    let ignore = false;
-
-    async function loadNextPuzzle() {
-      try {
-        const response = await fetch(`${API_PREFIX}/puzzles?status=draft,published&limit=100`);
-        const data = await response.json();
-        if (!response.ok || !data.success) return;
-
-        const recentPuzzleIds = new Set(getRecentPuzzleIds());
-        const puzzles = (data.puzzles as PuzzleListItem[]).filter((item) => item.id !== puzzleId && !recentPuzzleIds.has(item.id));
-        const currentIndex = puzzles.findIndex((item) => item.id === puzzleId);
-        const nextPuzzle = currentIndex >= 0
-          ? puzzles[currentIndex + 1] ?? puzzles.find((item) => item.id !== puzzleId)
-          : puzzles.find((item) => item.id !== puzzleId);
-
-        if (!ignore) {
-          setNextPuzzleId(nextPuzzle?.id ?? null);
-        }
-      } catch {
-        if (!ignore) {
-          setNextPuzzleId(null);
-        }
-      }
-    }
-
-    void loadNextPuzzle();
-
-    return () => {
-      ignore = true;
-    };
-  }, [puzzleId]);
-
-  useEffect(() => {
     setIsHistoryMode(false);
     setSelectedHistoryMove(undefined);
     setRatingStatus("idle");
     setHasRated(false);
-    invalidPuzzleIdsRef.current.delete(puzzleId);
-    rememberRecentPuzzleId(puzzleId);
   }, [puzzleId]);
 
-  const handleLeave = useCallback(() => {
-    history.push("/");
-  }, [history]);
-
   const handleNextPuzzle = useCallback(() => {
-    async function openRandomPuzzle() {
-      try {
-        const exclude = getPuzzleExcludeParam([puzzleId]);
-        const response = await fetch(`${API_PREFIX}/puzzles/random?status=draft,published&exclude=${exclude}`);
-        const data = await response.json();
-
-        if (response.ok && data.success && data.puzzle?.id) {
-          history.push(`/puzzles/${data.puzzle.id}`);
-          return;
-        }
-      } catch {
-        // Fall back to the preloaded neighbor below.
-      }
-
-      if (nextPuzzleId) {
-        history.push(`/puzzles/${nextPuzzleId}`);
-        return;
-      }
-
-      history.push("/puzzles");
-    }
-
-    void openRandomPuzzle();
-  }, [history, nextPuzzleId, puzzleId]);
+    void advance(isSolved);
+  }, [advance, isSolved]);
 
   const handleRatePuzzle = useCallback(async (rating: "like" | "dislike") => {
     if (!puzzle || hasRated) {
@@ -215,7 +127,7 @@ export function PuzzleScreen() {
     onClick: handleNextPuzzle,
     tooltip: t('puzzles.controls.next'),
     withoutApprove: true,
-  }), [handleNextPuzzle]);
+  }), [handleNextPuzzle, t]);
 
   const activeControls = useMemo(
     () => [hintControl, nextControl, leaveControl],
@@ -231,6 +143,17 @@ export function PuzzleScreen() {
     setIsHistoryMode(!historyMoveData.isLastMove);
     setSelectedHistoryMove(historyMoveData.moveData);
   }, []);
+
+  if (pickError) {
+    return (
+      <div role="alert" className="flex h-screen flex-col items-center justify-center gap-5 p-6 text-center text-white">
+        <p>{pickError}</p>
+        <button type="button" className="rounded-xl bg-white/10 px-5 py-3" onClick={handleLeave}>
+          {t("puzzles.backToPuzzles")}
+        </button>
+      </div>
+    );
+  }
 
   if (status === "loading" || status === "idle") {
     return (
@@ -261,6 +184,12 @@ export function PuzzleScreen() {
 
   return (
     <div className={`bg-back-primary grid h-screen items-center relative ${gridColsClass}`}>
+      <button type="button" onClick={handleLeave} aria-label={t("puzzles.backToPuzzles")}
+        className="fixed top-3 left-3 z-30 flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-black/70 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-800">
+        <span aria-hidden="true">←</span>
+        {series.mode === "progressive" && <span>№ {series.solved + 1} ·</span>}
+        {t(`puzzles.mode.${puzzle.difficulty}`)}
+      </button>
       <div />
 
       <div className="relative">

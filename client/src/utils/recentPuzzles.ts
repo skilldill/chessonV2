@@ -25,8 +25,3 @@ export function rememberRecentPuzzleId(puzzleId: string): void {
     // Ignore localStorage quota/privacy errors.
   }
 }
-
-export function getPuzzleExcludeParam(extraIds: string[] = []): string {
-  const ids = [...getRecentPuzzleIds(), ...extraIds].filter(Boolean);
-  return encodeURIComponent([...new Set(ids)].join(","));
-}
