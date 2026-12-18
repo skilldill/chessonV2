@@ -46,6 +46,11 @@ const charts = {
     hint: 'Players who finished a game, by Moscow date. Returning players also played on an earlier day. Guests are counted when a browser ID is available.',
     unit: 'player',
   },
+  puzzles: {
+    title: 'Puzzles solved per day',
+    hint: 'Recorded completions, including repeat solves. Moscow time (UTC+3).',
+    unit: 'puzzle',
+  },
 } as const;
 
 const axisDateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -59,7 +64,7 @@ function getGameTypeCount(day: Day, type: GameType, breakdown: GameBreakdown) {
 
 function DailyChart({ days, unit, title, breakdown, onBreakdownChange }: {
   days: Day[];
-  unit: 'game' | 'player';
+  unit: typeof charts[keyof typeof charts]['unit'];
   title: string;
   breakdown: GameBreakdown;
   onBreakdownChange: (value: GameBreakdown) => void;
@@ -70,6 +75,7 @@ function DailyChart({ days, unit, title, breakdown, onBreakdownChange }: {
   const selectedDate = fullDateFormat.format(new Date(selectedDay.date));
   const selectedCount = countFormat.format(selectedDay.count);
   const countLabel = selectedDay.count === 1 ? unit : `${unit}s`;
+  const showGameBreakdown = unit === 'game';
   const showReturning = unit === 'player';
   const selectedReturning = countFormat.format(selectedDay.returned ?? 0);
   const series = breakdown === 'start' ? gameStartTypes : gameTypes;
@@ -78,9 +84,12 @@ function DailyChart({ days, unit, title, breakdown, onBreakdownChange }: {
     label,
     count: countFormat.format(getGameTypeCount(selectedDay, key, breakdown)),
   }));
-  const selectedDayLabel = showReturning
-    ? `${selectedDate}, ${selectedCount} total players, ${selectedReturning} returning`
-    : `${selectedDate}, ${selectedCount} ${countLabel}, ${selectedGameTypes.map(({ count, label }) => `${count} ${label}`).join(', ')}`;
+  const selectedDayLabel = [
+    selectedDate,
+    showReturning ? `${selectedCount} total players` : `${selectedCount} ${countLabel}`,
+    ...(showReturning ? [`${selectedReturning} returning`] : []),
+    ...(showGameBreakdown ? selectedGameTypes.map(({ count, label }) => `${count} ${label}`) : []),
+  ].join(', ');
   const peak = Math.max(...days.map(day => day.count));
   const tickCount = Math.min(4, Math.max(1, peak));
   const step = Math.max(1, Math.ceil(peak / tickCount));
@@ -121,7 +130,7 @@ function DailyChart({ days, unit, title, breakdown, onBreakdownChange }: {
 
   return (
     <>
-      {unit === 'game' && (
+      {showGameBreakdown && (
         <div className="games-chart-period-total">
           <p className="games-chart-value">
             <strong>{countFormat.format(days.reduce((total, day) => total + day.count, 0))}</strong>
@@ -152,7 +161,7 @@ function DailyChart({ days, unit, title, breakdown, onBreakdownChange }: {
           <button type="button" className="btn" aria-label="Next day" disabled={selectedIndex === lastIndex} onClick={() => stepSelectedDay(1)}>›</button>
         </div>
       </div>
-      {!showReturning && (
+      {showGameBreakdown && (
         <p className="games-chart-value daily-game-breakdown">
           {selectedGameTypes.map(({ key, label, count }) => (
             <span className="daily-game-count" data-game-type={key} key={key}><strong>{count}</strong> {label}</span>
@@ -181,17 +190,19 @@ function DailyChart({ days, unit, title, breakdown, onBreakdownChange }: {
           </div>
           {days.map((day, index) => (
             <div className={`games-chart-day${index === selectedIndex ? ' selected' : ''}`} key={day.date} aria-hidden="true">
-              {showReturning ? (
-                <>
-                  <span className="daily-total-bar" style={{ height: `${day.count / ticks[0] * 100}%` }} />
-                  <span className="daily-returning-bar" style={{ height: `${(day.returned ?? 0) / ticks[0] * 100}%` }} />
-                </>
-              ) : (
+              {showGameBreakdown ? (
                 <div className="daily-game-stack">
                   {series.map(({ key }) => (
                     <span data-game-type={key} key={key} style={{ height: `${getGameTypeCount(day, key, breakdown) / ticks[0] * 100}%` }} />
                   ))}
                 </div>
+              ) : (
+                <>
+                  <span className="daily-total-bar" style={{ height: `${day.count / ticks[0] * 100}%` }} />
+                  {showReturning && (
+                    <span className="daily-returning-bar" style={{ height: `${(day.returned ?? 0) / ticks[0] * 100}%` }} />
+                  )}
+                </>
               )}
             </div>
           ))}

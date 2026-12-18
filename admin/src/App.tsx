@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminRequest, API_BASE_URL, GAME_BASE_URL } from './api';
 import { DailyChartSection } from './DailyChartSection';
+import { GameAnalysesSection } from './GameAnalysesSection';
 import { TournamentsSection } from './TournamentsSection';
 
 type OverviewStats = {
@@ -26,21 +27,6 @@ type AdminUser = {
   blockedAt: string | null;
   createdAt: string;
   updatedAt: string;
-};
-
-type AdminAnalysis = {
-  id: string;
-  gameId: string;
-  status: 'running' | 'done' | 'failed';
-  progressCurrent: number;
-  progressTotal: number;
-  startedAt: string;
-  finishedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-  error: string | null;
-  bestMoveText: string | null;
-  keyMomentPly: number | null;
 };
 
 type AdminPuzzle = {
@@ -81,17 +67,15 @@ type PuzzleImportResult = {
 };
 
 function App() {
-  const [activeTab, setActiveTab] = useState<'overview' | 'tournaments' | 'puzzles' | 'users'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'tournaments' | 'analyses' | 'puzzles' | 'users'>('overview');
   const [refreshKey, setRefreshKey] = useState(0);
   const [overview, setOverview] = useState<OverviewStats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [analyses, setAnalyses] = useState<AdminAnalysis[]>([]);
   const [puzzles, setPuzzles] = useState<AdminPuzzle[]>([]);
   const [usersPagination, setUsersPagination] = useState<Pagination | null>(null);
   const [puzzlesPagination, setPuzzlesPagination] = useState<Pagination | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
   const [loadingUsers, setLoadingUsers] = useState(true);
-  const [loadingAnalyses, setLoadingAnalyses] = useState(true);
   const [loadingPuzzles, setLoadingPuzzles] = useState(true);
   const [actionUserId, setActionUserId] = useState<string | null>(null);
   const [actionPuzzleId, setActionPuzzleId] = useState<string | null>(null);
@@ -146,16 +130,6 @@ function App() {
     }
   }, [blockedFilter, page, search, verifiedFilter]);
 
-  const loadAnalyses = useCallback(async () => {
-    setLoadingAnalyses(true);
-    try {
-      const data = await adminRequest<{ success: true; analyses: AdminAnalysis[] }>('/admin/analyses?limit=30');
-      setAnalyses(data.analyses);
-    } finally {
-      setLoadingAnalyses(false);
-    }
-  }, []);
-
   const loadPuzzles = useCallback(async () => {
     setLoadingPuzzles(true);
     try {
@@ -182,11 +156,11 @@ function App() {
   const refreshAll = useCallback(async () => {
     setError(null);
     try {
-      await Promise.all([loadStats(), loadUsers(), loadAnalyses(), loadPuzzles()]);
+      await Promise.all([loadStats(), loadUsers(), loadPuzzles()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error');
     }
-  }, [loadAnalyses, loadPuzzles, loadStats, loadUsers]);
+  }, [loadPuzzles, loadStats, loadUsers]);
 
   useEffect(() => {
     void refreshAll();
@@ -366,7 +340,7 @@ function App() {
 
   const generatedAt = useMemo(
     () => new Date().toLocaleString(),
-    [overview, usersPagination, puzzlesPagination, users, analyses, puzzles, loadingStats, loadingUsers, loadingAnalyses, loadingPuzzles]
+    [overview, usersPagination, puzzlesPagination, users, puzzles, loadingStats, loadingUsers, loadingPuzzles]
   );
 
   const canGoPrev = (usersPagination?.page || 1) > 1;
@@ -389,8 +363,8 @@ function App() {
           <button className="refresh-btn" onClick={() => {
             setRefreshKey(value => value + 1);
             void refreshAll();
-          }} disabled={loadingStats || loadingUsers || loadingAnalyses}>
-            {loadingStats || loadingUsers || loadingAnalyses || loadingPuzzles ? 'Refreshing...' : 'Refresh All'}
+          }} disabled={loadingStats || loadingUsers || loadingPuzzles}>
+            {loadingStats || loadingUsers || loadingPuzzles ? 'Refreshing...' : 'Refresh All'}
           </button>
         </header>
 
@@ -405,6 +379,9 @@ function App() {
           </button>
           <button className={activeTab === 'tournaments' ? 'tab active' : 'tab'} onClick={() => setActiveTab('tournaments')}>
             Tournaments
+          </button>
+          <button className={activeTab === 'analyses' ? 'tab active' : 'tab'} onClick={() => setActiveTab('analyses')}>
+            Game Analyses
           </button>
           <button className={activeTab === 'users' ? 'tab active' : 'tab'} onClick={() => setActiveTab('users')}>
             Users
@@ -434,14 +411,6 @@ function App() {
             <h2>{overview?.totalRegisteredUsers ?? '-'}</h2>
           </article>
           <article className="stat-card">
-            <p>Unique game analyses</p>
-            <h2>{overview?.totalGameAnalyses ?? '-'}</h2>
-          </article>
-          <article className="stat-card">
-            <p>Analysis unique viewers</p>
-            <h2>{overview?.uniqueAnalysisViewers ?? '-'}</h2>
-          </article>
-          <article className="stat-card">
             <p>Total puzzles</p>
             <h2>{puzzlesPagination?.total ?? '-'}</h2>
           </article>
@@ -450,67 +419,17 @@ function App() {
         {activeTab === 'overview' && <DailyChartSection kind="games" refreshKey={refreshKey} />}
         {activeTab === 'overview' && <DailyChartSection kind="players" refreshKey={refreshKey} />}
 
-        {activeTab === 'overview' && <section className="users-section">
-          <div className="users-toolbar">
-            <div>
-              <h3>Game analyses</h3>
-              <p className="hint">Latest unique analyses with direct links</p>
-            </div>
-          </div>
-
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Game ID</th>
-                  <th>Status</th>
-                  <th>Progress</th>
-                  <th>Best move</th>
-                  <th>Created</th>
-                  <th>Finished</th>
-                  <th>Link</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loadingAnalyses ? (
-                  <tr>
-                    <td colSpan={7} className="empty">Loading analyses...</td>
-                  </tr>
-                ) : analyses.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="empty">No analyses found</td>
-                  </tr>
-                ) : (
-                  analyses.map((analysis) => {
-                    const analysisUrl = `${GAME_BASE_URL}/analyze/${encodeURIComponent(analysis.gameId)}`;
-
-                    return (
-                      <tr key={analysis.id}>
-                        <td className="mono-cell">{analysis.gameId}</td>
-                        <td>
-                          <span className={`pill ${analysis.status}`}>
-                            {analysis.status}
-                          </span>
-                        </td>
-                        <td>{analysis.progressCurrent} / {analysis.progressTotal}</td>
-                        <td>{analysis.bestMoveText || '-'}</td>
-                        <td>{new Date(analysis.createdAt).toLocaleString()}</td>
-                        <td>{analysis.finishedAt ? new Date(analysis.finishedAt).toLocaleString() : '-'}</td>
-                        <td>
-                          <a className="analysis-link" href={analysisUrl} target="_blank" rel="noreferrer">
-                            Open analysis
-                          </a>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>}
+        {activeTab === 'analyses' && (
+          <GameAnalysesSection
+            refreshKey={refreshKey}
+            totalAnalyses={overview?.totalGameAnalyses}
+            uniqueViewers={overview?.uniqueAnalysisViewers}
+          />
+        )}
 
         {activeTab === 'tournaments' && <TournamentsSection refreshKey={refreshKey} />}
+
+        {activeTab === 'puzzles' && <DailyChartSection kind="puzzles" refreshKey={refreshKey} />}
 
         {activeTab === 'puzzles' && <section className="users-section">
           <div className="users-toolbar">

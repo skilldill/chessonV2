@@ -16,10 +16,12 @@ import { User } from './models/User';
 import { Game, type GameStartSource } from './models/Game';
 import { GameAnalysis } from './models/GameAnalysis';
 import { Puzzle, type IPuzzleMoveData, type PuzzleStatus } from './models/Puzzle';
+import { PuzzleCompletion } from './models/PuzzleCompletion';
 import { Tournament } from './models/Tournament';
 import { adminTournamentPagination, adminTournamentSummary, playedTournamentFilter } from './utils/adminTournaments';
 import { getDailyGameCounts, isStatsPeriod } from './utils/adminGameStats';
 import { getDailyPlayerCounts, getWeeklyPlayerRetention } from './utils/adminPlayerRetention';
+import { getDailyPuzzleCounts } from './utils/adminPuzzleStats';
 import { hashPassword, comparePassword } from './utils/password';
 import { createToken, verifyToken } from './utils/jwt';
 import { sendVerificationEmail, sendPasswordResetEmail, sendTestEmail } from './utils/email';
@@ -3532,6 +3534,27 @@ app.get('/api/admin/stats/players/daily', async ({ headers, query, set }) => {
   }
 });
 
+app.get('/api/admin/stats/puzzles/daily', async ({ headers, query, set }) => {
+  if (!hasAdminAccess(headers)) {
+    set.status = 401;
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  const { period = 'month' } = query;
+  if (!isStatsPeriod(period)) {
+    set.status = 400;
+    return { success: false, error: 'Invalid puzzles stats period' };
+  }
+
+  try {
+    return { success: true, days: await getDailyPuzzleCounts(period) };
+  } catch (error) {
+    console.error('Admin daily puzzles stats error:', error);
+    set.status = 500;
+    return { success: false, error: 'Failed to get daily puzzles stats' };
+  }
+});
+
 app.get('/api/admin/stats/retention', async ({ headers, set }) => {
   if (!hasAdminAccess(headers)) {
     set.status = 401;
@@ -5204,6 +5227,54 @@ app.get('/api/puzzles/:id', async ({ params, set }) => {
       error: error.message || 'Failed to get puzzle',
     };
   }
+});
+
+app.post('/api/puzzles/:id/complete', async ({ params, body, set }) => {
+  const { id } = params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    set.status = 400;
+    return { success: false, error: 'Invalid puzzle ID' };
+  }
+  if (!/^[a-f0-9]{32}$/.test(body.attemptId)) {
+    set.status = 400;
+    return { success: false, error: 'Invalid attempt ID' };
+  }
+
+  try {
+    const solvedAt = new Date();
+    const puzzle = await Puzzle.findOne({ _id: id, isBlocked: { $ne: true } }).select('solution').lean();
+    if (!puzzle) {
+      set.status = 404;
+      return { success: false, error: 'Puzzle not found' };
+    }
+
+    const playerMoves = puzzle.solution.filter((_, index) => index % 2 === 0);
+    const matchesSolution = playerMoves.length > 0 && playerMoves.length === body.moves.length
+      && playerMoves.every(({ from, to }, index) => {
+        const [fromX, fromY, toX, toY] = body.moves[index]!;
+        return fromX === from[0] && fromY === from[1] && toX === to[0] && toY === to[1];
+      });
+    if (!matchesSolution) {
+      set.status = 400;
+      return { success: false, error: 'Moves do not match the puzzle solution' };
+    }
+
+    await PuzzleCompletion.updateOne(
+      { _id: body.attemptId },
+      { $setOnInsert: { puzzleId: puzzle._id, solvedAt } },
+      { upsert: true }
+    );
+    return { success: true };
+  } catch (error) {
+    console.error('Record puzzle completion error:', error);
+    set.status = 500;
+    return { success: false, error: 'Failed to record puzzle completion' };
+  }
+}, {
+  body: t.Object({
+    attemptId: t.String(),
+    moves: t.Array(t.Tuple([t.Integer(), t.Integer(), t.Integer(), t.Integer()]), { minItems: 1 }),
+  }),
 });
 
 app.post('/api/puzzles/:id/rate', async ({ params, body, set }) => {

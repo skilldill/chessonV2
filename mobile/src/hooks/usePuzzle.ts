@@ -29,6 +29,7 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
   const [isLocked, setIsLocked] = useState(false);
   const resetTimeoutRef = useRef<number | null>(null);
   const systemMoveTimeoutRef = useRef<number | null>(null);
+  const completionReportedRef = useRef(false);
 
   const playerColor: ChessColor = puzzle?.sideToMove ?? "white";
   const isSolved = puzzle ? currentIndex >= puzzle.solution.length : false;
@@ -77,6 +78,7 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
         return;
       }
 
+      completionReportedRef.current = false;
       setPuzzle(loadedPuzzle);
       setBoardFen(loadedPuzzle.initialFEN);
       setStableFen(loadedPuzzle.initialFEN);
@@ -137,6 +139,10 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
       setCurrentIndex(puzzle.solution.length);
       setMessage("solved");
       setIsLocked(true);
+      if (!completionReportedRef.current) {
+        completionReportedRef.current = true;
+        void reportPuzzleCompletion(puzzle.id, nextHistory).catch(() => undefined);
+      }
       return;
     }
 
@@ -208,4 +214,15 @@ function isSameMove(a: MoveData, b: MoveData): boolean {
     && a.to[1] === b.to[1]
     && a.figure.color === b.figure.color
     && a.figure.type === b.figure.type;
+}
+
+async function reportPuzzleCompletion(puzzleId: string, history: MoveData[]) {
+  const attemptId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+  const moves = history.filter((_, index) => index % 2 === 0).map(({ from, to }) => [...from, ...to]);
+  await fetch(`${API_PREFIX}/puzzles/${puzzleId}/complete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ attemptId, moves }),
+    keepalive: true,
+  });
 }
