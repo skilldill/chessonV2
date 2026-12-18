@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChessBoard } from "react-chessboard-ui";
-import { API_PREFIX } from "../../constants/api";
 import { CHESSBOARD_THEMES } from "../../components/ChessBoardConfigs/ChessBoardConfigs";
 import { GameScreenControls } from "../../components/GameScreenControls/GameScreenControls";
 import { HistoryMoves } from "../../components/HistoryMoves/HistoryMoves";
@@ -22,8 +21,6 @@ export function PuzzleScreen() {
   const { chessboardTheme } = useAppearance();
   const themeConfig = CHESSBOARD_THEMES[chessboardTheme];
   const { series, advance, leave: handleLeave, onInvalidPuzzle, error: pickError } = usePuzzleSeries(puzzleId);
-  const [ratingStatus, setRatingStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
-  const [hasRated, setHasRated] = useState(false);
   const {
     status,
     error,
@@ -57,38 +54,11 @@ export function PuzzleScreen() {
   }, [hintArrow, playerColor]);
 
   useEffect(() => {
-    setRatingStatus("idle");
-    setHasRated(false);
-  }, [puzzleId]);
+    if (message !== "solved" || puzzle?.id !== puzzleId) return;
 
-  const handleNextPuzzle = useCallback(() => {
-    void advance(isSolved);
-  }, [advance, isSolved]);
-
-  const handleRatePuzzle = useCallback(async (rating: "like" | "dislike") => {
-    if (!puzzle || hasRated) {
-      return;
-    }
-
-    setHasRated(true);
-    setRatingStatus("sending");
-    try {
-      const response = await fetch(`${API_PREFIX}/puzzles/${puzzle.id}/rate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rating }),
-      });
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || t("puzzles.rateError"));
-      }
-
-      setRatingStatus("sent");
-    } catch {
-      setRatingStatus("error");
-    }
-  }, [hasRated, puzzle, t]);
+    const timer = window.setTimeout(() => void advance(true), 1000);
+    return () => window.clearTimeout(timer);
+  }, [advance, message, puzzle?.id, puzzleId]);
 
   const hintControl = useMemo(() => ({
     content: <img src={AiIconPNG} alt={t("puzzles.controls.hint")} height={18} width={18} />,
@@ -99,10 +69,10 @@ export function PuzzleScreen() {
 
   const nextControl = useMemo(() => ({
     content: <span className="text-xl leading-none text-white">›</span>,
-    onClick: handleNextPuzzle,
+    onClick: () => void advance(false),
     tooltip: t("puzzles.controls.next"),
     withoutApprove: true,
-  }), [handleNextPuzzle, t]);
+  }), [advance, t]);
 
   const leaveControl = useMemo(() => ({
     content: <img src={CrossMarkRedPNG} alt={t("puzzles.controls.leave")} height={18} width={18} />,
@@ -114,10 +84,6 @@ export function PuzzleScreen() {
   const activeControls = useMemo(
     () => [hintControl, nextControl, leaveControl],
     [hintControl, leaveControl, nextControl],
-  );
-  const solvedControls = useMemo(
-    () => [nextControl, leaveControl],
-    [leaveControl, nextControl],
   );
 
   if (pickError) {
@@ -185,70 +151,20 @@ export function PuzzleScreen() {
               {t("puzzles.incorrectMove")}
             </div>
           )}
-
-          {message === "solved" && (
-            <div
-              className="fixed inset-x-4 top-15 z-50 rounded-md border border-[#9BE3CF]/40 bg-[#15866e]/95 px-4 py-3 text-center text-sm font-semibold text-white shadow-lg"
-              onClick={(event) => event.stopPropagation()}
-              onMouseDown={(event) => event.stopPropagation()}
-              onPointerDown={(event) => event.stopPropagation()}
-            >
-              <div className="text-xl">{t("puzzles.solved")}</div>
-
-              {hasRated ? (
-                <div className="mt-3 flex flex-col items-center gap-3">
-                  <div className="text-2xl text-white/85">{t("puzzles.thankYou")}</div>
-                  <button
-                    type="button"
-                    onClick={handleNextPuzzle}
-                    className="w-full py-[10px] rounded-md bg-white px-4 text-xl font-semibold text-[#15866e]"
-                  >
-                    {t("puzzles.nextPuzzle")}
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div className="mt-1 text-base text-white/85">{t("puzzles.ratePrompt")}</div>
-                  <div className="mt-3 flex justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => void handleRatePuzzle("like")}
-                      disabled={ratingStatus === "sending"}
-                      className="flex flex-1 h-11 w-16 items-center justify-center rounded-xl bg-white/15 text-3xl active:scale-95 disabled:opacity-60"
-                    >
-                      👍
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleRatePuzzle("dislike")}
-                      disabled={ratingStatus === "sending"}
-                      className="flex flex-1 h-11 w-16 items-center justify-center rounded-xl bg-white/15 text-3xl active:scale-95 disabled:opacity-60"
-                    >
-                      👎
-                    </button>
-                  </div>
-                </>
-              )}
-              {ratingStatus === "error" && (
-                <div className="mt-2 text-xs font-medium text-red-100">{t("puzzles.saveRateError")}</div>
-              )}
-            </div>
-          )}
         </div>
       </div>
 
       <div className="p-[12px] flex justify-center">
-        <GameScreenControls
-          key={isSolved ? "solved" : "active"}
-          isNotActive={isSolved}
-          keepButtonsOpen={isSolved}
-          controls={activeControls}
-          notActiveControls={solvedControls}
-          highlightsControls={activeControls}
-          offeredDraw={false}
-          onAcceptDraw={() => undefined}
-          onDeclineDraw={() => undefined}
-        />
+        {!isSolved && (
+          <GameScreenControls
+            controls={activeControls}
+            notActiveControls={[]}
+            highlightsControls={activeControls}
+            offeredDraw={false}
+            onAcceptDraw={() => undefined}
+            onDeclineDraw={() => undefined}
+          />
+        )}
       </div>
     </div>
   );

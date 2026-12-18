@@ -5,7 +5,6 @@ import { ChessboardWrap } from "../../components/ChessboardWrap/ChessboardWrap";
 import { GameScreenControls } from "../../components/GameScreenControls/GameScreenControls";
 import { HistoryMoves } from "../../components/HistoryMoves/HistoryMoves";
 import { getChessboardConfig } from "../../components/ChessBoardConfigs/ChessBoardConfigs";
-import { API_PREFIX } from "../../constants/api";
 import { useAppearance } from "../../hooks/useAppearance";
 import { usePuzzle } from "../../hooks/usePuzzle";
 import { useScreenHeightForChessboard } from "../../hooks/useScreenHeightForChessboard";
@@ -23,8 +22,6 @@ export function PuzzleScreen() {
   const gridColsClass = useScreenHeightForChessboard();
   const chessboardConfig = getChessboardConfig(chessboardTheme);
   const { series, advance, leave: handleLeave, onInvalidPuzzle, error: pickError } = usePuzzleSeries(puzzleId);
-  const [ratingStatus, setRatingStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
-  const [hasRated, setHasRated] = useState(false);
   const [isHistoryMode, setIsHistoryMode] = useState(false);
   const [selectedHistoryMove, setSelectedHistoryMove] = useState<MoveData>();
   const {
@@ -75,38 +72,14 @@ export function PuzzleScreen() {
   useEffect(() => {
     setIsHistoryMode(false);
     setSelectedHistoryMove(undefined);
-    setRatingStatus("idle");
-    setHasRated(false);
   }, [puzzleId]);
 
-  const handleNextPuzzle = useCallback(() => {
-    void advance(isSolved);
-  }, [advance, isSolved]);
+  useEffect(() => {
+    if (message !== "solved" || puzzle?.id !== puzzleId) return;
 
-  const handleRatePuzzle = useCallback(async (rating: "like" | "dislike") => {
-    if (!puzzle || hasRated) {
-      return;
-    }
-
-    setHasRated(true);
-    setRatingStatus("sending");
-    try {
-      const response = await fetch(`${API_PREFIX}/puzzles/${puzzle.id}/rate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rating }),
-      });
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || t("puzzles.rateError"));
-      }
-
-      setRatingStatus("sent");
-    } catch {
-      setRatingStatus("error");
-    }
-  }, [hasRated, puzzle, t]);
+    const timer = window.setTimeout(() => void advance(true), 1000);
+    return () => window.clearTimeout(timer);
+  }, [advance, message, puzzle?.id, puzzleId]);
 
   const leaveControl = useMemo(() => ({
     content: <img src={CrossMarkRedPNG} alt={t("puzzles.controls.leave")} height={18} width={18} />,
@@ -124,19 +97,14 @@ export function PuzzleScreen() {
 
   const nextControl = useMemo(() => ({
     content: <span className="text-xl leading-none text-white">›</span>,
-    onClick: handleNextPuzzle,
+    onClick: () => void advance(false),
     tooltip: t('puzzles.controls.next'),
     withoutApprove: true,
-  }), [handleNextPuzzle, t]);
+  }), [advance, t]);
 
   const activeControls = useMemo(
     () => [hintControl, nextControl, leaveControl],
     [hintControl, leaveControl, nextControl],
-  );
-
-  const solvedControls = useMemo(
-    () => [nextControl, leaveControl],
-    [leaveControl, nextControl],
   );
 
   const handleSelectHistoryMove = useCallback((historyMoveData: { moveData: MoveData; isLastMove: boolean }) => {
@@ -238,70 +206,21 @@ export function PuzzleScreen() {
                   {t("puzzles.incorrectMove")}
                 </div>
               )}
-
-              {message === "solved" && (
-                <div
-                  className="absolute inset-x-4 top-4 z-50 rounded-md border border-[#9BE3CF]/40 bg-[#15866e]/95 px-4 py-3 text-center text-sm font-semibold text-white shadow-lg"
-                  onClick={(event) => event.stopPropagation()}
-                  onMouseDown={(event) => event.stopPropagation()}
-                  onPointerDown={(event) => event.stopPropagation()}
-                >
-                  <div>{t("puzzles.solved")}</div>
-                  {hasRated ? (
-                    <div className="mt-3 flex flex-col items-center gap-3">
-                      <div className="text-xs font-medium text-white/85">{t("puzzles.thankYou")}</div>
-                      <button
-                        type="button"
-                        onClick={handleNextPuzzle}
-                        className="h-9 rounded-md bg-white px-4 text-sm font-semibold text-[#15866e] transition hover:bg-white/90"
-                      >
-                        {t("puzzles.nextPuzzle")}
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="mt-3 text-xs font-medium text-white/85">{t("puzzles.ratePrompt")}</div>
-                      <div className="mt-2 flex justify-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => void handleRatePuzzle("like")}
-                          disabled={ratingStatus === "sending"}
-                          className="flex h-9 w-12 items-center justify-center rounded-md bg-white/15 text-lg transition hover:bg-white/25 disabled:opacity-60"
-                        >
-                          👍
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleRatePuzzle("dislike")}
-                          disabled={ratingStatus === "sending"}
-                          className="flex h-9 w-12 items-center justify-center rounded-md bg-white/15 text-lg transition hover:bg-white/25 disabled:opacity-60"
-                        >
-                          👎
-                        </button>
-                      </div>
-                    </>
-                  )}
-                  {ratingStatus === "error" && (
-                    <div className="mt-2 text-xs font-medium text-red-100">{t("puzzles.saveRateError")}</div>
-                  )}
-                </div>
-              )}
             </div>
           )}
         />
 
         <div className="absolute bottom-[-100px] left-0 right-0 flex justify-center">
-          <GameScreenControls
-            key={isSolved ? "solved" : "active"}
-            isNotActive={isSolved}
-            keepButtonsOpen={isSolved}
-            controls={activeControls}
-            highlightsControls={activeControls}
-            notActiveControls={solvedControls}
-            offeredDraw={false}
-            onAcceptDraw={() => undefined}
-            onDeclineDraw={() => undefined}
-          />
+          {!isSolved && (
+            <GameScreenControls
+              controls={activeControls}
+              highlightsControls={activeControls}
+              notActiveControls={[]}
+              offeredDraw={false}
+              onAcceptDraw={() => undefined}
+              onDeclineDraw={() => undefined}
+            />
+          )}
         </div>
       </div>
 
