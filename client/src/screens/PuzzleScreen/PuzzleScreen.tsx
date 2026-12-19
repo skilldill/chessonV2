@@ -74,13 +74,6 @@ export function PuzzleScreen() {
     setSelectedHistoryMove(undefined);
   }, [puzzleId]);
 
-  useEffect(() => {
-    if (message !== "solved" || puzzle?.id !== puzzleId) return;
-
-    const timer = window.setTimeout(() => void advance(true), 1000);
-    return () => window.clearTimeout(timer);
-  }, [advance, message, puzzle?.id, puzzleId]);
-
   const leaveControl = useMemo(() => ({
     content: <img src={CrossMarkRedPNG} alt={t("puzzles.controls.leave")} height={18} width={18} />,
     onClick: handleLeave,
@@ -95,16 +88,29 @@ export function PuzzleScreen() {
     withoutApprove: true,
   }), [requestHint, t]);
 
-  const nextControl = useMemo(() => ({
+  const skipControl = useMemo(() => ({
     content: <span className="text-xl leading-none text-white">›</span>,
     onClick: () => void advance(false),
     tooltip: t('puzzles.controls.next'),
     withoutApprove: true,
   }), [advance, t]);
 
+  const solvedControls = useMemo(() => [{
+    content: (
+      <span className="flex h-13 items-center gap-3 whitespace-nowrap rounded-full bg-indigo-600 px-6 text-base font-semibold text-white hover:bg-indigo-500">
+        {t("puzzles.nextPuzzle")}
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 12h16m-7-7 7 7-7 7" />
+        </svg>
+      </span>
+    ),
+    onClick: () => void advance(true),
+    withoutApprove: true,
+  }], [advance, t]);
+
   const activeControls = useMemo(
-    () => [hintControl, nextControl, leaveControl],
-    [hintControl, leaveControl, nextControl],
+    () => [hintControl, skipControl, leaveControl],
+    [hintControl, leaveControl, skipControl],
   );
 
   const handleSelectHistoryMove = useCallback((historyMoveData: { moveData: MoveData; isLastMove: boolean }) => {
@@ -160,7 +166,15 @@ export function PuzzleScreen() {
       </button>
       <div />
 
-      <div className="relative">
+      <div className="relative -top-9 mx-auto w-full max-w-[calc(100dvh-192px)]">
+        {message === "solved" && (
+          <div role="status" className="absolute inset-x-0 bottom-full mb-3 flex items-center justify-center gap-2 text-xl font-semibold text-emerald-300">
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m5 12 4 4L19 6" />
+            </svg>
+            {t("puzzles.correct")}
+          </div>
+        )}
         <ChessboardWrap
           reverse={reverseBoard}
           renderChessboard={(wrapWidth) => (
@@ -210,17 +224,17 @@ export function PuzzleScreen() {
           )}
         />
 
-        <div className="absolute bottom-[-100px] left-0 right-0 flex justify-center">
-          {!isSolved && (
-            <GameScreenControls
-              controls={activeControls}
-              highlightsControls={activeControls}
-              notActiveControls={[]}
-              offeredDraw={false}
-              onAcceptDraw={() => undefined}
-              onDeclineDraw={() => undefined}
-            />
-          )}
+        <div className="absolute top-[calc(100%+62px)] left-0 right-0 flex justify-center">
+          <GameScreenControls
+            isNotActive={isSolved}
+            keepButtonsOpen={isSolved}
+            controls={activeControls}
+            highlightsControls={isSolved ? [] : activeControls}
+            notActiveControls={solvedControls}
+            offeredDraw={false}
+            onAcceptDraw={() => undefined}
+            onDeclineDraw={() => undefined}
+          />
         </div>
       </div>
 

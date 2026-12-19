@@ -9,7 +9,7 @@ export function setupHomeGameLinks() {
     updateHost();
     link.addEventListener('click', () => {
       updateHost();
-      if (typeof crypto.randomUUID !== 'function') return;
+      if (link.dataset.homeGameMode === 'puzzles' || typeof crypto.randomUUID !== 'function') return;
       const url = new URL(link.href);
       url.searchParams.set('requestId', crypto.randomUUID());
       link.href = url.href;

@@ -2,7 +2,7 @@ import { API_PREFIX } from "../constants/api";
 import type { PuzzleDifficulty, PuzzleListItem } from "../types/puzzle";
 import { getRecentPuzzleIds } from "./recentPuzzles";
 
-export const modes = ["all", "easy", "medium", "hard", "progressive"] as const;
+export const modes = ["all", "progressive", "easy", "medium", "hard"] as const;
 export type PuzzleMode = typeof modes[number];
 export type PuzzleSeries = { mode: PuzzleMode; solved: number; remaining: string[] };
 

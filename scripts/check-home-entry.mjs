@@ -30,8 +30,8 @@ function savePreview(project, lang, doc) {
   writeFileSync(`${process.env.HOME_PREVIEW_DIR}/${project}-${lang}.html`, html);
 }
 
-for (const [path, lang] of [['index.html', 'en'], ['ru/index.html', 'ru']]) {
-  test(`site/${lang}: hero has a 3D button and the cards below prioritize friend and bot`, () => {
+for (const [path, lang] of [['index.html', 'ru'], ['en/index.html', 'en']]) {
+  test(`site/${lang}: hero links to puzzles and the cards below prioritize friend and bot`, () => {
     const doc = parse(readFileSync(new URL(`site/dist/${path}`, root), 'utf8'));
     const main = elements(doc, 'main')[0];
     const sections = main.childNodes.filter(node => node.tagName === 'section');
@@ -40,35 +40,42 @@ for (const [path, lang] of [['index.html', 'en'], ['ru/index.html', 'ru']]) {
     assert.ok(attr(hero, 'class').split(/\s+/).includes('h-screen'));
     assert.equal(text(heroButton).trim(), lang === 'ru' ? 'Играть' : 'Play');
     assert.equal(attr(heroButton, 'href'), 'https://game.chesson.me/');
-    const threeDButton = elements(hero, 'a').find(link => attr(link, 'href') === 'https://3d.chesson.me/');
-    assert.equal(text(threeDButton).trim(), lang === 'ru' ? '3D-шахматы' : '3D chess');
+    const puzzles = elements(hero, 'a').find(link => attr(link, 'data-home-game-mode') === 'puzzles');
+    assert.equal(attr(puzzles, 'href'), 'https://game.chesson.me/puzzles');
+    assert.equal(text(puzzles).trim(), lang === 'ru' ? 'Решать задачи' : 'Puzzles');
+    assert.ok(!elements(hero, 'a').some(link => attr(link, 'href') === 'https://3d.chesson.me/'));
+    assert.ok(text(hero).includes('v2.4.0'));
     const cards = sections[1];
     const entries = elements(cards, 'a').filter(link => attr(link, 'data-home-game-mode'));
     assert.deepEqual(entries.map(link => attr(link, 'data-home-game-mode')), ['friend', 'bot']);
-    assert.ok(attr(entries[0], 'class').includes('bg-[#140F35]'));
-    assert.ok(attr(entries[1], 'class').includes('bg-rose-950/20'));
+    assert.deepEqual(entries.map(link => attr(link, 'data-accent')), ['violet', 'rose']);
     assert.deepEqual(entries.map(link => text(elements(link, 'h2')[0])), lang === 'ru' ? ['Играть с другом', 'Играть с ботом'] : ['Play with a friend', 'Play with a bot']);
-    assert.ok(entries.every(link => attr(link, 'class').includes('min-h-[190px]')));
+    assert.ok(entries.every(link => attr(link, 'class').includes('home-action-card')));
     const links = elements(cards, 'a');
     assert.ok(!links.some(link => /\/quick-play|\/puzzles/.test(attr(link, 'href') ?? '')));
     assert.ok(!links.some(link => attr(link, 'href') === 'https://3d.chesson.me/'));
     assert.ok(!/3D|Объёмная доска|on-screen clocks/.test(text(cards)));
     assert.ok(links.findIndex(link => attr(link, 'href') === 'https://chesson.me/tournaments/') > links.indexOf(entries[1]));
     assert.equal(elements(cards, 'button').length, 0);
-    assert.equal(attr(elements(doc, 'link').find(link => attr(link, 'rel') === 'canonical'), 'href'), `https://chesson.me/${lang === 'ru' ? 'ru/' : ''}`);
+    assert.equal(attr(elements(doc, 'link').find(link => attr(link, 'rel') === 'canonical'), 'href'), `https://chesson.me/${lang === 'en' ? 'en/' : ''}`);
   });
 }
 
-test('site cards preserve the selected mode on desktop/mobile, refresh request IDs and leave 3D untouched', () => {
+test('site selects desktop/mobile and adds request IDs only for room creation', () => {
   const source = readFileSync(new URL('site/src/scripts/homeGameLinks.ts', root), 'utf8');
   const code = siteRequire('esbuild').transformSync(source, { loader: 'ts', format: 'cjs' }).code;
   for (const [width, agent, host] of [[1440, 'Desktop', 'game.chesson.me'], [390, 'Desktop', 'mobile.chesson.me'], [1440, 'Android', 'mobile.chesson.me']]) {
     const module = { exports: {} };
-    const links = ['friend', 'bot'].map(mode => ({ href: `https://game.chesson.me/create-room?mode=${mode}&autoStart=1&gameMode=standard&timeMinutes=${mode === 'bot' ? 30 : 10}&incrementSeconds=0`, addEventListener: (_event, callback) => { links.find(link => new URL(link.href).searchParams.get('mode') === mode).click = callback; } }));
-    const threeD = { href: 'https://3d.chesson.me/' };
+    const makeLink = (mode, href) => ({
+      href,
+      dataset: { homeGameMode: mode },
+      addEventListener(event, callback) { this[event] = callback; },
+    });
+    const links = ['friend', 'bot'].map(mode => makeLink(mode, `https://game.chesson.me/create-room?mode=${mode}&autoStart=1&gameMode=standard&timeMinutes=${mode === 'bot' ? 30 : 10}&incrementSeconds=0`));
+    const puzzles = makeLink('puzzles', 'https://game.chesson.me/puzzles');
     let id = 0;
     const crypto = { randomUUID: () => `attempt-${++id}` };
-    runInNewContext(code, { module, exports: module.exports, URL, window: { innerWidth: width }, navigator: { userAgent: agent }, crypto, document: { querySelectorAll: selector => selector === '[data-home-game-mode]' ? links : [...links, threeD] } });
+    runInNewContext(code, { module, exports: module.exports, URL, window: { innerWidth: width }, navigator: { userAgent: agent }, crypto, document: { querySelectorAll: selector => selector === '[data-home-game-mode]' ? [...links, puzzles] : [] } });
     module.exports.setupHomeGameLinks();
     for (const [index, link] of links.entries()) {
       assert.equal(new URL(link.href).hostname, host);
@@ -78,9 +85,11 @@ test('site cards preserve the selected mode on desktop/mobile, refresh request I
       assert.equal(second.searchParams.get('mode'), index === 0 ? 'friend' : 'bot');
       assert.equal(second.searchParams.get('timeMinutes'), index === 0 ? '10' : '30');
     }
+    assert.equal(puzzles.href, `https://${host}/puzzles`);
+    puzzles.click();
+    assert.equal(puzzles.href, `https://${host}/puzzles`);
     delete crypto.randomUUID;
     assert.doesNotThrow(() => links[0].click());
-    assert.equal(threeD.href, 'https://3d.chesson.me/');
   }
 });
 
@@ -88,6 +97,7 @@ for (const project of ['client', 'mobile']) {
   const require = createRequire(new URL(`${project}/package.json`, root));
   const { buildSync } = require('esbuild');
   const contents = `export { ${project === 'client' ? 'HomeDashboard' : 'default'} as Home } from './src/screens/HomeScreen/HomeScreen';
+    export { PuzzleListScreen } from './src/screens/PuzzleListScreen/PuzzleListScreen';
     export { resources } from './src/i18n/resources';
     export { RoomTimeModal } from './src/components/RoomTimeModal/RoomTimeModal';
     export { parseFriendGameSettings } from './src/utils/friendGameEntry';
@@ -95,7 +105,7 @@ for (const project of ['client', 'mobile']) {
   const output = buildSync({ stdin: { contents, resolveDir: fileURLToPath(new URL(`${project}/`, root)), loader: 'tsx' }, bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic', loader: { '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.css': 'empty' }, define: { 'import.meta.env': JSON.stringify({ VITE_TEST_MODE: true }) } });
   const module = { exports: {} };
   runInNewContext(output.outputFiles[0].text, { module, exports: module.exports, require: name => name === 'react-chessboard-ui' ? {} : require(name), console, window: { innerHeight: 844 }, localStorage: { getItem: () => null }, URLSearchParams, crypto: globalThis.crypto });
-  const { Home, RoomTimeModal, resources, parseFriendGameSettings, parseBotGameSettings } = module.exports;
+  const { Home, PuzzleListScreen, RoomTimeModal, resources, parseFriendGameSettings, parseBotGameSettings } = module.exports;
   const { createElement } = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
   const { MemoryRouter } = require('react-router-dom');
@@ -119,11 +129,12 @@ for (const project of ['client', 'mobile']) {
       const botIndex = labels.findIndex(label => label.includes(bot));
       const quickIndex = labels.findIndex(label => label.includes(resources[lang].translation['room.quickPlay']));
       assert.ok(friendIndex >= 0 && botIndex > friendIndex && quickIndex > botIndex);
-      assert.ok(attr(buttons[friendIndex], 'class').includes('bg-[#1') || attr(buttons[friendIndex], 'class').includes('bg-[#130F2B]'));
-      assert.ok(attr(buttons[botIndex], 'class').includes('bg-rose-950/20') || attr(buttons[botIndex], 'class').includes('bg-[#2A0D24]'));
-      assert.ok(attr(buttons[quickIndex], 'class').includes('bg-sky-950/20'));
+      assert.ok(text(doc).includes('v2.4.0'));
+      assert.equal(attr(buttons[friendIndex], 'data-tone'), 'purple');
+      assert.equal(attr(buttons[botIndex], 'data-tone'), 'rose');
+      assert.equal(attr(buttons[quickIndex], 'data-tone'), 'blue');
       const puzzles = elements(doc, 'a').find(link => attr(link, 'href') === '/puzzles');
-      assert.ok(attr(puzzles, 'class').includes('bg-emerald-950/20'));
+      assert.equal(attr(puzzles, 'data-tone'), 'green');
       if (project === 'client') {
         const action = elements(buttons[friendIndex], 'span').find(node => text(node).trim() === resources[lang].translation['home.createInvite']);
         assert.ok(action);
@@ -135,6 +146,13 @@ for (const project of ['client', 'mobile']) {
       assert.ok(links.some(link => attr(link, 'href') === '/tournaments/new'));
       assert.ok(!links.some(link => attr(link, 'href') === 'https://3d.chesson.me/'));
       assert.ok(labels[friendIndex].includes(resources[lang].translation['home.createInvite']));
+    });
+    test(`${project}/${lang}: increasing difficulty follows all puzzles`, () => {
+      const buttons = elements(render(PuzzleListScreen), 'button').filter(button => attr(button, 'data-tone'));
+      const labels = buttons.map(button => text(button).trim());
+      const modes = ['all', 'progressive', 'easy', 'medium', 'hard'];
+      assert.equal(labels.length, modes.length);
+      modes.forEach((mode, i) => assert.ok(labels[i].startsWith(i18n.t(`puzzles.mode.${mode}`))));
     });
     test(`${project}/${lang}: friend confirmation is specific without changing other time dialogs`, () => {
       const props = { isOpen: true, isCreating: false, timeMinutes: 10, incrementSeconds: 0, withAIhints: false, startPositionMode: 'default', customFEN: '', showAdvancedOptions: false };

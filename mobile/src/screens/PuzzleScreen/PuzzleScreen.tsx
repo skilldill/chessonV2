@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChessBoard } from "react-chessboard-ui";
@@ -40,6 +40,7 @@ export function PuzzleScreen() {
   } = usePuzzle(puzzleId, { onInvalidPuzzle });
 
   const reverseBoard = playerColor === "black";
+  const compact = window.innerHeight - window.innerWidth < 280;
   const initialBoardFen = boardFen || puzzle?.initialFEN || "";
   const mappedHintArrow = useMemo(() => {
     if (!hintArrow) {
@@ -53,13 +54,6 @@ export function PuzzleScreen() {
     return [{ start: reverseCoords(hintArrow.from), end: reverseCoords(hintArrow.to) }];
   }, [hintArrow, playerColor]);
 
-  useEffect(() => {
-    if (message !== "solved" || puzzle?.id !== puzzleId) return;
-
-    const timer = window.setTimeout(() => void advance(true), 1000);
-    return () => window.clearTimeout(timer);
-  }, [advance, message, puzzle?.id, puzzleId]);
-
   const hintControl = useMemo(() => ({
     content: <img src={AiIconPNG} alt={t("puzzles.controls.hint")} height={18} width={18} />,
     onClick: requestHint,
@@ -67,7 +61,7 @@ export function PuzzleScreen() {
     withoutApprove: true,
   }), [requestHint, t]);
 
-  const nextControl = useMemo(() => ({
+  const skipControl = useMemo(() => ({
     content: <span className="text-xl leading-none text-white">›</span>,
     onClick: () => void advance(false),
     tooltip: t("puzzles.controls.next"),
@@ -81,9 +75,22 @@ export function PuzzleScreen() {
     withoutApprove: true,
   }), [handleLeave, t]);
 
+  const solvedControls = useMemo(() => [{
+    content: (
+      <span className="flex h-16 items-center gap-3 whitespace-nowrap rounded-full bg-indigo-600 px-6 text-base font-semibold text-white hover:bg-indigo-500">
+        {t("puzzles.nextPuzzle")}
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 12h16m-7-7 7 7-7 7" />
+        </svg>
+      </span>
+    ),
+    onClick: () => void advance(true),
+    withoutApprove: true,
+  }], [advance, t]);
+
   const activeControls = useMemo(
-    () => [hintControl, nextControl, leaveControl],
-    [hintControl, leaveControl, nextControl],
+    () => [hintControl, skipControl, leaveControl],
+    [hintControl, leaveControl, skipControl],
   );
 
   if (pickError) {
@@ -127,7 +134,17 @@ export function PuzzleScreen() {
         {series.mode === "progressive" && <span>№ {series.solved + 1} ·</span>}
         {t(`puzzles.mode.${puzzle.difficulty}`)}
       </button>
-      <div className="flex flex-col h-full justify-center">
+      <div className="relative self-center">
+        {message === "solved" && (
+          <div role="status" className={`flex items-center justify-center gap-2 font-semibold text-emerald-300 ${
+            compact ? "fixed right-3 top-3 h-10 text-base" : "absolute inset-x-0 bottom-full mb-3 text-xl"
+          }`}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m5 12 4 4L19 6" />
+            </svg>
+            {t("puzzles.correct")}
+          </div>
+        )}
         <HistoryMoves moves={movesHistory} />
         <div className="relative">
           <ChessBoard
@@ -155,16 +172,16 @@ export function PuzzleScreen() {
       </div>
 
       <div className="p-[12px] flex justify-center">
-        {!isSolved && (
-          <GameScreenControls
-            controls={activeControls}
-            notActiveControls={[]}
-            highlightsControls={activeControls}
-            offeredDraw={false}
-            onAcceptDraw={() => undefined}
-            onDeclineDraw={() => undefined}
-          />
-        )}
+        <GameScreenControls
+          isNotActive={isSolved}
+          keepButtonsOpen={isSolved}
+          controls={activeControls}
+          highlightsControls={isSolved ? [] : activeControls}
+          notActiveControls={solvedControls}
+          offeredDraw={false}
+          onAcceptDraw={() => undefined}
+          onDeclineDraw={() => undefined}
+        />
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useState, type FC, useEffect, type ReactNode } from "react";
+import { useCallback, useState, type FC, useEffect, type ReactNode } from "react";
 import { PlasmaButton } from "../PlasmaButton/PlasmaButton"
 
 import cn from "classnames";
@@ -19,7 +19,7 @@ type RoundedControlButtonProps = {
 }
 
 const RoundedControlButton = ({ children, disabled, onClick, className = '', tooltip }: RoundedControlButtonProps) => {
-    const handleClick = (event: any) => {
+    const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
         event.stopPropagation();
         if (disabled) return;
         onClick();
@@ -27,7 +27,9 @@ const RoundedControlButton = ({ children, disabled, onClick, className = '', too
 
     return (
         <div className="relative">
-            <div
+            <button
+                type="button"
+                disabled={disabled}
                 className={cn(
                     'min-w-[64px] min-h-[64px] rounded-full bg-black/60 backdrop-blur-xl flex items-center justify-center cursor-pointer border border-[#364153] transition-all duration-300 hover:scale-105 active:scale-95',
                     { 'opacity-60 cursor-not-allowed hover:scale-100 active:scale-100': disabled },
@@ -36,7 +38,7 @@ const RoundedControlButton = ({ children, disabled, onClick, className = '', too
                 onClick={handleClick}
             >
                 {children}
-            </div>
+            </button>
             <div className="absolute flex justify-center items-center w-full pt-[4px]">
                 <span className="text-xs text-center text-white/50">
                     {tooltip}
@@ -122,13 +124,13 @@ export const GameScreenControls: FC<GameScreenControlsProps> = ({
         event?.stopPropagation()
     }
 
-    const hideButtons = () => {
+    const hideButtons = useCallback(() => {
         if (keepButtonsOpen) {
             return;
         }
 
         setShowButtons(false);
-    }
+    }, [keepButtonsOpen]);
 
     const handleClick = (control: ControlProps) => {
         if (control.withoutApprove) {
@@ -151,7 +153,7 @@ export const GameScreenControls: FC<GameScreenControlsProps> = ({
         return () => {
             window.removeEventListener("click", hideButtons);
         };
-    }, [keepButtonsOpen]);
+    }, [hideButtons]);
 
     useEffect(() => {
         if (keepButtonsOpen) {
@@ -293,7 +295,7 @@ export const GameScreenControls: FC<GameScreenControlsProps> = ({
 
             <div className={cn("absolute top-0 w-full z-10 flex items-center justify-center gap-[36px] scale-0 transition-all duration-300", {
                 "scale-110": showButtons,
-                "top-[-100px]": showButtons,
+                [keepButtonsOpen && screenSize === "S" ? "top-[-82px]" : "top-[-100px]"]: showButtons,
                 [styles.bounce]: showButtons,
             })}>
                 {isNotActive && notActiveControls.map((control, i) =>
