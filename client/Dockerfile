@@ -1,17 +1,24 @@
+ARG NPM_REGISTRY=https://registry.npmjs.org
+
 # --- Build stage ---
 FROM node:20-alpine AS builder
 
 WORKDIR /app
-COPY . .
 
 ENV CYPRESS_INSTALL_BINARY=0
+ARG NPM_REGISTRY
 
-RUN npm config set registry https://npm-mirror.gitverse.ru && \
-  npm ci \
+COPY package.json package-lock.json ./
+
+RUN npm ci --registry="$NPM_REGISTRY" --include=dev --bin-links=true --no-audit --no-fund \
   --fetch-retries=5 \
   --fetch-retry-mintimeout=20000 \
   --fetch-retry-maxtimeout=120000 \
-  --fetch-timeout=300000
+  --fetch-timeout=300000 && \
+  ./node_modules/.bin/tsc --version && \
+  ./node_modules/.bin/vite --version
+
+COPY . .
 RUN npm run build
 
 # --- Serve stage ---
@@ -19,13 +26,15 @@ FROM node:20-alpine
 
 WORKDIR /app
 
+ARG NPM_REGISTRY
+
 # Install serve globally
-RUN npm config set registry https://npm-mirror.gitverse.ru && \
-  npm install -g serve \
+RUN npm install -g serve --registry="$NPM_REGISTRY" --no-audit --no-fund \
   --fetch-retries=5 \
   --fetch-retry-mintimeout=20000 \
   --fetch-retry-maxtimeout=120000 \
-  --fetch-timeout=300000
+  --fetch-timeout=300000 && \
+  serve --version
 
 # Copy build artifacts
 COPY --from=builder /app/dist ./dist
