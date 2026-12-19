@@ -22,24 +22,7 @@ COPY . .
 RUN npm run build
 
 # --- Serve stage ---
-FROM node:20-alpine
-
-WORKDIR /app
-
-ARG NPM_REGISTRY
-
-# Install serve globally
-RUN npm install -g serve --registry="$NPM_REGISTRY" --no-audit --no-fund \
-  --fetch-retries=5 \
-  --fetch-retry-mintimeout=20000 \
-  --fetch-retry-maxtimeout=120000 \
-  --fetch-timeout=300000 && \
-  serve --version
-
-# Copy build artifacts
-COPY --from=builder /app/dist ./dist
-
+FROM nginx:alpine AS runtime
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder /app/dist /app/dist
 EXPOSE 3000
-
-# Run serve to host static files
-CMD ["serve", "-s", "dist", "-l", "3000"]
