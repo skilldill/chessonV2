@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { MEM_AVATARS } from "../../constants/avatars";
 import { useProfileData } from "../../hooks/useProfileData";
 
+const accountButton = "flex h-10 w-10 min-[380px]:w-[106px] items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-2 text-xs font-semibold text-white/85 transition active:scale-[0.98]";
+
 export const AppTopBar = () => {
   const { i18n, t } = useTranslation();
   const history = useHistory();
@@ -47,10 +49,12 @@ export const AppTopBar = () => {
                 <button
                   type="button"
                   onClick={() => history.push("/profile")}
-                  className="flex h-[34px] items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-2 text-xs font-semibold text-white/85 transition active:scale-[0.98]"
+                  className={accountButton}
+                  aria-label={t("profile.title") + " · @" + name}
+                  title={"@" + name}
                 >
-                  <img src={MEM_AVATARS[avatarIndex]} alt="" className="h-6 w-6 rounded-full" />
-                  <span className="max-w-[92px] truncate">@{name}</span>
+                  <img src={MEM_AVATARS[avatarIndex]} alt="" className="h-6 w-6 shrink-0 rounded-full" />
+                  <span className="hidden truncate min-[380px]:inline">@{name}</span>
                 </button>
               ) : !isAuthRoute ? (
                 <Link
@@ -64,7 +68,7 @@ export const AppTopBar = () => {
               <button
                 type="button"
                 onClick={handleOpenLanguageModal}
-                className="h-[34px] min-w-[42px] rounded-lg border border-white/20 bg-white/5 px-2 text-xs font-semibold text-white"
+                className={!loading && name ? accountButton : "h-[34px] min-w-[42px] rounded-lg border border-white/20 bg-white/5 px-2 text-xs font-semibold text-white"}
                 aria-label={t("language.chooseTitle")}
               >
                 {currentLanguageLabel}

@@ -1,11 +1,9 @@
 import { AppTopBar } from "../../components/AppTopBar/AppTopBar";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useHistory } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import Knight from "../../assets/pieces/magicPieces/knight-black.png";
-import Pawn from "../../assets/pieces/magicPieces/pawn-black.png";
-import Queen from "../../assets/pieces/magicPieces/queen-black.png";
-import { modes, nextPuzzle, readResults, type PuzzleMode } from "../../utils/puzzleTraining";
+import { PuzzleAccuracy } from "../../components/PuzzleAccuracy";
+import { modes, nextPuzzle, loadResults, type PuzzleMode } from "../../utils/puzzleTraining";
 
 const tones = { all: "purple", easy: "green", medium: "yellow", hard: "rose", progressive: "blue" };
 
@@ -24,58 +22,21 @@ function ModeIcon({ mode }: { mode: PuzzleMode }) {
   );
 }
 
-const MIN_RESULTS_FOR_ACCURACY = 10;
-
-function accuracyPiece(accuracy: number | null) {
-  if (accuracy === null) return Knight;
-  if (accuracy < 50) return Pawn;
-  if (accuracy < 80) return Knight;
-  return Queen;
-}
-
-function Accuracy() {
-  const { t } = useTranslation();
-  const results = readResults();
-  const remaining = MIN_RESULTS_FOR_ACCURACY - results.length;
-  const accuracy = remaining > 0 ? null : Math.round(results.filter(Boolean).length * 100 / results.length);
-  const piece = accuracyPiece(accuracy);
-
-  return (
-    <section className="relative isolate flex min-h-28 flex-col justify-center gap-1 overflow-hidden rounded-[1.25rem] bg-linear-to-br from-[#b1f8d2] via-[#70e4bd] to-[#46c4cf] py-4 pl-5 pr-[29%] text-[#082c29] sm:min-h-36 sm:gap-2 sm:pl-7">
-      <div aria-hidden="true" className="absolute inset-y-0 right-0 -z-10 w-1/2 bg-[conic-gradient(#04534e1a_25%,transparent_0_50%,#04534e1a_0_75%,transparent_0)] bg-size-[56px_56px] mask-l-from-0% mask-l-to-100% sm:bg-size-[72px_72px]" />
-      <img
-        src={piece}
-        alt=""
-        className={`pointer-events-none absolute -z-10 object-contain object-bottom select-none ${
-          piece === Pawn
-            ? "-bottom-[4%] right-[1%] h-[94%] max-w-[33%]"
-            : "-bottom-[14%] right-[4%] h-[109%] max-w-[26%]"
-        }`}
-      />
-      {accuracy === null ? (
-        <>
-          <h2 className="text-sm font-medium sm:text-base">{t("puzzles.beforeAccuracy")}</h2>
-          <p className="text-balance text-[22px] leading-tight font-bold tracking-tight sm:text-3xl">
-            {t("puzzles.accuracyRemaining", { count: remaining })}
-          </p>
-        </>
-      ) : (
-        <>
-          <h2 className="text-base font-semibold sm:text-lg">{t("puzzles.accuracy")}</h2>
-          <strong className="text-5xl leading-none tracking-tight tabular-nums sm:text-6xl">
-            {accuracy}%
-          </strong>
-        </>
-      )}
-    </section>
-  );
-}
-
 export function PuzzleListScreen() {
   const { t } = useTranslation();
   const history = useHistory();
   const [pending, setPending] = useState<PuzzleMode | null>(null);
   const [error, setError] = useState("");
+
+  const [results, setResults] = useState<boolean[] | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadResults(controller.signal).then(data => {
+      if (!controller.signal.aborted) setResults(data);
+    });
+    return () => controller.abort();
+  }, []);
 
   async function start(mode: PuzzleMode) {
     const origin = history.location;
@@ -102,7 +63,9 @@ export function PuzzleListScreen() {
         </Link>
         <h1 className="mt-2 mb-3 text-[26px] font-bold tracking-tight sm:mt-5 sm:mb-8 sm:text-4xl">{t("puzzles.puzzles")}</h1>
         <div className="grid gap-4 sm:gap-6">
-          <Accuracy />
+          {results ? <PuzzleAccuracy results={results} /> : (
+            <div className="winter-card min-h-28 animate-pulse sm:min-h-36" data-tone="green" aria-busy />
+          )}
           <section aria-busy={pending !== null}>
             <h2 className="mb-3 text-xl font-semibold sm:mb-4">{t("puzzles.chooseMode")}</h2>
             <div className="grid gap-2 sm:gap-3">

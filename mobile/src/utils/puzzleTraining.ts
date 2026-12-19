@@ -1,4 +1,5 @@
 import { API_PREFIX } from "../constants/api";
+import type { MoveData } from "../types";
 import type { PuzzleDifficulty, PuzzleListItem } from "../types/puzzle";
 import { getRecentPuzzleIds } from "./recentPuzzles";
 
@@ -24,6 +25,51 @@ export function recordResult(clean: boolean) {
   } catch {
     // Training still works when the browser disallows persistent storage.
   }
+}
+
+const pending = new Set<Promise<void>>();
+
+export async function waitForCompletions() {
+  if (!pending.size) return;
+  // A slow background save must not hold the entire profile open indefinitely.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.all(pending),
+      new Promise(resolve => { timer = setTimeout(resolve, 3000); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function reportPuzzleCompletion(puzzleId: string, history: MoveData[], clean: boolean) {
+  const attemptId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+  const moves = history.filter((_, index) => index % 2 === 0).map(({ from, to }) => [...from, ...to]);
+  const task = fetch(`${API_PREFIX}/puzzles/${puzzleId}/complete`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ attemptId, moves, clean }),
+    keepalive: true,
+  }).then(response => response.json()).then(data => {
+    if (data.success && !data.personal) recordResult(clean);
+  }).catch(() => undefined);
+
+  pending.add(task);
+  void task.finally(() => pending.delete(task));
+}
+
+export async function loadResults(signal: AbortSignal): Promise<boolean[]> {
+  await waitForCompletions();
+  try {
+    const response = await fetch(`${API_PREFIX}/auth/puzzle-results`, { credentials: "include", signal });
+    const data = await response.json();
+    if (data.success && Array.isArray(data.results)) return data.results;
+  } catch {
+    // Older servers only have local results.
+  }
+  return readResults();
 }
 
 export function levelFor(mode: PuzzleMode, solved: number): PuzzleDifficulty | "all" {

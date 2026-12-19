@@ -1,273 +1,268 @@
-import { useEffect, useState } from 'react';
-import { MemAvatarSelect } from '../../components/MemAvatarSelect/MemAvatarSelect';
-import { BackButton } from '../../components/BackButton/BackButton';
-import { MEM_AVATARS } from '../../constants/avatars';
-import { useProfile } from '../../hooks/useProfile';
-import { useUserGames } from '../../hooks/useUserGames';
-import { useUserTournaments } from '../../hooks/useUserTournaments';
-import { CHESSBOARD_THEMES } from '../../components/ChessBoardConfigs/ChessBoardConfigs';
-import { useTranslation } from 'react-i18next';
-import { useHistory } from 'react-router-dom';
+import { AppTopBar } from "../../components/AppTopBar/AppTopBar";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { MEM_AVATARS } from "../../constants/avatars";
+import { CHESSBOARD_THEMES } from "../../components/ChessBoardConfigs/ChessBoardConfigs";
+import { useProfile } from "../../hooks/useProfile";
+import { Activity } from "./Activity";
+import { Overview, Outcomes, Training } from "./Statistics";
+import { dayRange, useDuration, useAccountData, type Stats, type GamePage, type TournamentPage, type Opponent } from "./profileData";
+import "./profile.css";
 
-const ProfileScreen: React.FC = () => {
+function Status({ failed, retry }: { failed?: boolean; retry: () => void }) {
   const { t } = useTranslation();
-  const history = useHistory();
-  const {
-    name,
-    avatarIndex,
-    setAvatarIndex,
-    chessboardTheme,
-    setChessboardTheme,
-    loading,
-    saving,
-    error,
-    success,
-    saveProfile,
-    saveAppearance,
-    logout,
-  } = useProfile();
+  return <div className="pf-empty" role="status">
+    {failed ? <>{t("profile.failed")} <button className="pf-action" onClick={retry}>{t("puzzles.retry")}</button></>
+      : t("profile.loading")}
+  </div>;
+}
 
-  const { loadTotalGames, totalGames } = useUserGames();
-  const {
-    tournaments,
-    loading: tournamentsLoading,
-    showTournaments,
-    setShowTournaments,
-    loadTournaments,
-    loadTotalTournaments,
-    totalTournaments,
-    formatDate: formatTournamentDate,
-  } = useUserTournaments();
-  const [showAvatarSelect, setShowAvatarSelect] = useState(false);
-  const [selectedAvatarIndex, setSelectedAvatarIndex] = useState(avatarIndex);
-
+function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  const { t } = useTranslation();
+  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    loadTotalGames();
-    loadTotalTournaments();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
   }, []);
+  return <dialog ref={dialog} className="pf-modal" aria-label={title} onCancel={close}
+    onClick={event => { if (event.target === dialog.current) close(); }}>
+    <div className="pf-panel">
+      <div className="pf-between">
+        <h2>{title}</h2>
+        <button className="pf-icon" aria-label={t("common.close")} onClick={close}>×</button>
+      </div>
+      {children}
+    </div>
+  </dialog>;
+}
+
+function ProfileMenu({ profile, onSettings }: { profile: ReturnType<typeof useProfile>; onSettings: () => void }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (showAvatarSelect) {
-      setSelectedAvatarIndex(avatarIndex);
+    if (!open) return;
+    function closeOutside(event: Event) {
+      if (!menu.current?.contains(event.target as Node)) setOpen(false);
     }
-  }, [showAvatarSelect, avatarIndex]);
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-full">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#4F39F6] border-t-transparent" />
-      </div>
-    );
-  }
+  return <div ref={menu} className="pf-menu">
+    <button ref={trigger} className="pf-menu-trigger" type="button" disabled={!profile.name}
+      aria-label={t("profile.menu")} aria-expanded={open} aria-controls={open ? "profile-actions" : undefined}
+      onClick={() => { setOpen(!open); setFailed(false); }}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/>
+      </svg>
+    </button>
+    {open && <div id="profile-actions" className="pf-menu-actions">
+      <button type="button" disabled={profile.saving}
+        onClick={() => { setOpen(false); trigger.current?.focus(); onSettings(); }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>
+        </svg>{t("profile.settings")}
+      </button>
+      <button type="button" className="pf-sign-out" disabled={profile.saving}
+        onClick={async () => setFailed(!await profile.logout())}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/>
+        </svg>{t("profile.signOut")}
+      </button>
+      {failed && <p role="alert" className="pf-loss">{t("profile.signOutError")}</p>}
+    </div>}
+  </div>;
+}
 
-  return (
-    <div className="w-full min-h-full flex justify-center overflow-y-auto px-4 py-6" style={{ height: window.innerHeight }}>
-      <div className="max-w-[420px] w-full">
-        <div className="py-2 -ml-1">
-          <BackButton to="/main" />
+function Settings({ profile, close }: { profile: ReturnType<typeof useProfile>; close: () => void }) {
+  const { t } = useTranslation();
+  const [avatar, setAvatar] = useState(profile.avatarIndex);
+  const [theme, setTheme] = useState(profile.chessboardTheme);
+  const [name, setName] = useState(profile.name);
+  const [failed, setFailed] = useState(false);
+  return <Modal title={t("profile.settings")} close={close}>
+    <form onSubmit={async event => {
+      event.preventDefault();
+      if (await profile.saveProfile(avatar, theme, name.trim())) close();
+      else setFailed(true);
+    }}>
+      <label>{t("profile.displayName")}
+        <input value={name} onChange={event => setName(event.target.value)} maxLength={50} required />
+      </label>
+      <fieldset>
+        <legend>{t("profile.chooseAvatar")}</legend>
+        <div className="pf-avatars">
+          {MEM_AVATARS.map((src, index) => <button key={src} type="button" aria-pressed={avatar === index}
+            onClick={() => setAvatar(index)}><img src={src} alt={t("profile.avatar", {number: index + 1})} /></button>)}
         </div>
-
-        {/* Client-style card */}
-        <div className="rounded-2xl border border-white/10 bg-white/5 backdrop-blur-[6px] p-6 shadow-[0_12px_40px_-24px_rgba(79,57,246,0.6)]">
-          <div className="flex items-center gap-4 mb-6">
-            <button
-              type="button"
-              onClick={() => setShowAvatarSelect((prev) => !prev)}
-              disabled={saving}
-              className="relative rounded-full focus:outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed touch-manipulation"
-            >
-              <div className="absolute inset-0 rounded-full bg-[#4F39F6]/20 blur-lg" />
-              <img
-                src={MEM_AVATARS[avatarIndex]}
-                alt="Avatar"
-                className="relative w-16 h-16 rounded-full border border-white/15"
-              />
+      </fieldset>
+      <fieldset>
+        <legend>{t("profile.chessboardTheme")}</legend>
+        <div className="pf-themes">
+          {Object.entries(CHESSBOARD_THEMES).map(([key, config]) => (
+            <button type="button" key={key} aria-pressed={key === theme} onClick={() => setTheme(key)}>
+              <span>{[0,1,1,0].map((dark, i) => <i key={i} className={dark ? config.darkSquareClassName : config.lightSquareClassName} />)}</span>
+              {t("profile." + key + "Theme", {defaultValue: key})}
             </button>
-            <div>
-              <div className="text-white/50 text-xs uppercase tracking-[0.2em]">
-                {t("profile.title")}
-              </div>
-              <h3 className="text-white/90 text-2xl font-semibold mt-1">
-                {name}
-              </h3>
-            </div>
-          </div>
-
-          {/* Статистика */}
-          <div className="grid grid-cols-2 gap-3 mb-6">
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
-              <div className="text-white/50 text-xs">{t("profile.gamesPlayed")}</div>
-              <div className="text-white/90 text-xl font-semibold mt-1">
-                {totalGames}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => loadTournaments()}
-              className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left touch-manipulation"
-            >
-              <div className="text-white/50 text-xs">{t("profile.tournamentsPlayed")}</div>
-              <div className="text-white/90 text-xl font-semibold mt-1">
-                {totalTournaments}
-              </div>
-            </button>
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
-              <div className="text-white/50 text-xs">{t("profile.status")}</div>
-              <div className="text-white/80 text-sm font-medium mt-1">
-                {t("profile.active")}
-              </div>
-            </div>
-          </div>
-
-          {/* Тема доски */}
-          <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-4 mb-6">
-            <div className="text-white/70 text-sm mb-3">{t("profile.chessboardTheme")}</div>
-            <div className="flex flex-wrap gap-2">
-              {Object.keys(CHESSBOARD_THEMES).map((themeKey) => (
-                <button
-                  key={themeKey}
-                  type="button"
-
-                  onClick={() => {
-                    setChessboardTheme(themeKey);
-                    saveAppearance(themeKey);
-                  }}
-                  disabled={saving}
-                  className={`rounded-lg  text-sm font-medium transition-all focus:outline-none touch-manipulation disabled:opacity-60 min-h-[44px] ${chessboardTheme === themeKey
-                      ? "bg-[#4F39F6]/20 text-white border border-[#4F39F6]/60"
-                      : "bg-white/5 text-white/80 border border-white/10"
-                    }`}
-                >
-                  {themeKey === "default" ? t("profile.defaultTheme") : themeKey === "green" ? t("profile.greenTheme") : themeKey === "brown" ? t("profile.woodTheme") : themeKey === "blue" ? t("profile.blueTheme") : themeKey}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {showAvatarSelect && (
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-4 mb-6">
-              <div className="text-white/70 text-sm mb-4">
-                {t("profile.chooseAvatar")}
-              </div>
-              <MemAvatarSelect
-                initialSelected={selectedAvatarIndex}
-                onSelectAvatar={(index) => setSelectedAvatarIndex(index)}
-              />
-              <div className="flex gap-3 mt-4">
-                <button
-                  type="button"
-
-                  onClick={() => {
-                    setShowAvatarSelect(false);
-                    setSelectedAvatarIndex(avatarIndex);
-                  }}
-                  className="flex-1 rounded-lg text-sm font-semibold bg-white/5 text-white/80 cursor-pointer transition-all duration-200 active:scale-[0.98] focus:outline-none border border-white/10 touch-manipulation min-h-[44px]"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="button"
-
-                  onClick={async () => {
-                    if (selectedAvatarIndex === avatarIndex) {
-                      setShowAvatarSelect(false);
-                      return;
-                    }
-                    setAvatarIndex(selectedAvatarIndex);
-                    await saveProfile(selectedAvatarIndex);
-                    setShowAvatarSelect(false);
-                  }}
-                  className="flex-1 rounded-lg text-sm font-semibold bg-[#4F39F6] text-white cursor-pointer transition-all duration-200 active:scale-[0.98] focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation min-h-[44px]"
-                >
-                  {saving ? t("common.saving") : t("common.save")}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {error && (
-            <div className="bg-red-500/10 border border-red-500/40 text-red-300 px-4 py-3 rounded-lg text-sm w-full mb-4">
-              {error}
-            </div>
-          )}
-
-          {success && (
-            <div className="bg-green-500/10 border border-green-500/40 text-green-300 px-4 py-3 rounded-lg text-sm w-full mb-4">
-              {success}
-            </div>
-          )}
-
-          <div className="flex flex-col gap-3 w-full">
-            <button
-              type="button"
-              onClick={logout}
-              color="danger"
-              className="flex-1 rounded-lg text-sm font-semibold bg-white/5 text-white/80 cursor-pointer transition-all duration-200 active:scale-[0.98] focus:outline-none border border-white/10 touch-manipulation min-h-[44px]"
-            >
-              {t("profile.signOut")}
-            </button>
-          </div>
+          ))}
         </div>
-      </div>
+      </fieldset>
+      {failed && <div role="alert" className="pf-loss">{t("profile.saveError")}</div>}
+      <button className="pf-primary" disabled={profile.saving || !name.trim()}>
+        {t(profile.saving ? "common.saving" : "common.save")}
+      </button>
+    </form>
+  </Modal>;
+}
 
-      {showTournaments && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4">
-          <button
-            type="button"
-            aria-label={t("common.close")}
-            onClick={() => setShowTournaments(false)}
-            className="absolute inset-0 cursor-default"
-          />
-          <div className="relative w-full max-w-md rounded-2xl border border-white/15 bg-[#121217] p-6 shadow-2xl">
-            <div className="flex items-center justify-between gap-4 mb-4">
-              <h4 className="text-white text-xl font-semibold">{t("profile.tournamentsPlayed")}</h4>
-              <button
-                type="button"
-                onClick={() => setShowTournaments(false)}
-                className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-sm text-white/70"
-              >
-                {t("common.close")}
-              </button>
-            </div>
+function Pager({ page, pages, change }: { page: number; pages: number; change: (page: number) => void }) {
+  const { t } = useTranslation();
+  if (pages <= 1) return null;
+  return <div className="pf-range pf-pages">
+    <button disabled={page <= 1} aria-label={t("profile.prev")} onClick={() => change(page - 1)}>‹</button>
+    <span>{page} / {pages}</span>
+    <button disabled={page >= pages} aria-label={t("profile.next")} onClick={() => change(page + 1)}>›</button>
+  </div>;
+}
 
-            {tournamentsLoading && (
-              <div className="flex justify-center py-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-2 border-[#4F39F6] border-t-transparent" />
-              </div>
-            )}
+function Tournaments() {
+  const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [page, change] = useState(1);
+  const request = useAccountData<TournamentPage>("my-tournaments?limit=8&page=" + page);
+  const data = request.data;
+  return <>
+    <button className="pf-action" onClick={() => setOpen(true)}>
+      {t("profile.tournaments")} {data?.pagination.total} ›
+    </button>
+    {open && <Modal title={t("profile.tournaments")} close={() => setOpen(false)}>
+      {!data ? <Status {...request} /> : <>
+        {!data.tournaments.length && <p className="pf-empty">{t("profile.noTournaments")}</p>}
+        {data.tournaments.map(item => <Link className="pf-game" key={item.id} to={"/tournaments/" + item.id}>
+          <div className="pf-player"><b>{item.title}</b><small>
+            {new Date(item.playedAt).toLocaleDateString(i18n.language)} · {t("profile.rounds", {count: item.roundsCount})}
+          </small></div> →
+        </Link>)}
+        <Pager page={page} pages={data.pagination.totalPages} change={change} />
+      </>}
+    </Modal>}
+  </>;
+}
 
-            {!tournamentsLoading && tournaments.length === 0 && (
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-5 text-center text-sm text-white/60">
-                {t("profile.noTournaments")}
-              </div>
-            )}
-
-            {!tournamentsLoading && tournaments.length > 0 && (
-              <div className="max-h-[60vh] overflow-y-auto flex flex-col gap-2 pr-1">
-                {tournaments.map((tournament) => (
-                  <button
-                    key={tournament.id}
-                    type="button"
-                    onClick={() => {
-                      setShowTournaments(false);
-                      history.push(`/tournaments/${tournament.id}`);
-                    }}
-                    className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left touch-manipulation"
-                  >
-                    <div className="text-white/90 text-sm font-semibold">{tournament.title}</div>
-                    <div className="text-white/50 text-xs mt-1">
-                      {formatTournamentDate(tournament.playedAt)}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+function History({ mode, day, clear }: { mode: Opponent; day: string | null; clear: () => void }) {
+  const { t, i18n } = useTranslation();
+  const [page, change] = useState(1);
+  const duration = useDuration();
+  const request = useAccountData<GamePage>(`my-games?opponent=${mode}&page=${page}&limit=5` + dayRange(day));
+  const data = request.data;
+  return <section className="pf-panel pf-history">
+    <div className="pf-between">
+      <h2>{day ? new Date(day + "T12:00:00").toLocaleDateString(i18n.language, {dateStyle:"long"})
+        : t(page === 1 ? "profile.latest" : "profile.history")}</h2>
+      {day && <button className="pf-action" onClick={clear}>{t("profile.reset")}</button>}
     </div>
-  );
-};
+    {!data ? <Status {...request} /> : <>
+      {!data.games.length && <p className="pf-empty">{t(day ? "profile.emptyDay" : "profile.emptyGames")}</p>}
+      {data.games.map(game => {
+        const result = game.result.userResult;
+        const name = game.opponent.userName;
+        const date = new Date(game.endedAt).toLocaleString(i18n.language, {
+          day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+          year: new Date(game.endedAt).getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+        });
+        const elapsed = Date.parse(game.endedAt) - Date.parse(game.startedAt);
+        return <details key={game.id} className="pf-match">
+          <summary className="pf-game">
+            <img alt="" src={MEM_AVATARS[Number(game.opponent.avatar)] ?? MEM_AVATARS[0]} />
+            <span className="pf-player">
+              <b title={name}>{name} <span aria-hidden="true" className="pf-caret">⌄</span></b>
+              <small>{date}{game.timeControl && " · " + game.timeControl}</small>
+            </span>
+            <span className="pf-outcome">
+              <b className={"pf-" + result}>{t("profile." + result)}</b>
+              <small>{t("profile." + game.userColor)}</small>
+            </span>
+            {game.canAnalyze && <Link className="pf-review" to={"/analyze/" + encodeURIComponent(game.roomId)}
+              title={t("profile.analyze")} aria-label={t("profile.analyze") + " · " + name + " · " + date}>↗</Link>}
+          </summary>
+          <div className="pf-details">
+            <span>{t("profile.finish." + game.finish, {defaultValue: t("profile." + result)})}</span>
+            <span>{t("profile.plies", {count: game.moveCount})}</span>
+            {elapsed > 0 && <span>{duration(elapsed)}</span>}
+            {game.canAnalyze && <Link className="pf-action" to={"/analyze/" + encodeURIComponent(game.roomId)}>
+              {t("profile.analyze")} →
+            </Link>}
+          </div>
+        </details>;
+      })}
+      <Pager page={page} pages={data.pagination.totalPages} change={change} />
+    </>}
+  </section>;
+}
 
-export default ProfileScreen;
+export default function ProfileScreen() {
+  const { t, i18n } = useTranslation();
+  const profile = useProfile();
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const request = useAccountData<Stats>("profile-stats?zone=" + encodeURIComponent(zone));
+  const [mode, setMode] = useState<Opponent>("all");
+  const [day, select] = useState<string | null>(null);
+  const [editing, edit] = useState(false);
+  const data = request.data;
+  return <main className="pf-screen h-dvh overflow-y-auto">
+    <div className="relative h-14"><AppTopBar /></div>
+    <div className="pf-layout">
+      <nav className="pf-between">
+        <Link to="/main">← {t("puzzles.goHome")}</Link>
+        <ProfileMenu profile={profile} onSettings={() => edit(true)} />
+      </nav>
+      {profile.name && <header className="pf-between">
+        <div className="pf-user">
+          <button className="pf-avatar" onClick={() => edit(true)} aria-label={t("profile.chooseAvatar")}>
+            <img src={MEM_AVATARS[profile.avatarIndex] ?? MEM_AVATARS[0]} alt="" />
+          </button>
+          <div>
+            <h1>{profile.name}</h1>
+            {profile.joined && <p>{t("profile.since", { date: new Date(profile.joined).toLocaleDateString(i18n.language, {dateStyle: "long"}) })}</p>}
+            <div className="pf-meta">
+              {data && <span>{t("profile.lifetime", {count: data.total})}</span>}
+              <Tournaments />
+            </div>
+          </div>
+        </div>
+        <div className="pf-toggle" role="group" aria-label={t("profile.opponent")}>
+          {(["all","human","bot"] as const).map(key =>
+            <button key={key} aria-pressed={key === mode} onClick={() => setMode(key)}>{t("profile." + key)}</button>)}
+        </div>
+      </header>}
+      {!data ? <Status {...request} /> : <>
+        <Overview games={data.games[mode]} />
+        <Activity today={data.today} games={data.games[mode]} puzzles={data.puzzles} selected={day} onSelect={select} />
+        <div className="pf-columns">
+          <History key={mode + day} mode={mode} day={day} clear={() => select(null)} />
+          <Outcomes games={data.games[mode]} />
+        </div>
+        <Training puzzles={data.puzzles} />
+      </>}
+    </div>
+    {editing && profile.name && <Settings profile={profile} close={() => edit(false)} />}
+  </main>;
+}

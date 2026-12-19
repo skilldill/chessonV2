@@ -21,6 +21,7 @@ import { Tournament } from './models/Tournament';
 import { adminTournamentPagination, adminTournamentSummary, playedTournamentFilter } from './utils/adminTournaments';
 import { getDailyGameCounts, isStatsPeriod } from './utils/adminGameStats';
 import { getDailyPlayerCounts, getWeeklyPlayerRetention } from './utils/adminPlayerRetention';
+import { DAY, gameFinish, gameStats, gameTimeControl, localDays, puzzleStats } from './utils/profileStats';
 import { getDailyPuzzleCounts } from './utils/adminPuzzleStats';
 import { hashPassword, comparePassword } from './utils/password';
 import { createToken, verifyToken } from './utils/jwt';
@@ -1023,7 +1024,7 @@ function setTournamentAdminCookie(
   );
 }
 
-async function getAuthenticatedUserFromHeaders(headers: Record<string, string | undefined>) {
+async function getAuthenticatedUserFromHeaders(headers: { cookie?: string | null }) {
   const cookieHeader = headers.cookie || '';
   const cookies = parseCookiesFromHeader(cookieHeader);
   const authToken = cookies.authToken;
@@ -2829,6 +2830,7 @@ app.get('/api/auth/me', async ({ headers, set }) => {
       success: true,
       user: {
         id: (user._id as mongoose.Types.ObjectId).toString(),
+        createdAt: user.createdAt,
         login: user.login,
         email: user.email,
         name: user.name || user.login,
@@ -3040,54 +3042,90 @@ app.put('/api/auth/profile', async ({ body, headers, set }) => {
 });
 
 // Получение списка игр текущего пользователя
-app.get('/api/auth/my-games', async ({ headers, query }) => {
+function ownedGames(userId: mongoose.Types.ObjectId) {
+  return { $or: [{ 'whitePlayer.userId': userId }, { 'blackPlayer.userId': userId }] };
+}
+
+function personalSolutions(userId: string) {
+  return { userId, clean: { $in: [true, false] }, difficulty: { $in: ['easy', 'medium', 'hard'] } };
+}
+
+app.get('/api/auth/puzzle-results', async ({ headers, set }) => {
+  set.headers['Cache-Control'] = 'private, no-store';
+  const user = await getAuthenticatedUserFromHeaders(headers);
+  if (!user) return { success: true, results: null };
+  const rows = await PuzzleCompletion.find(personalSolutions(user.userId))
+    .sort({ solvedAt: -1, _id: -1 }).limit(30).select('clean').lean();
+  return { success: true, results: rows.reverse().map(row => row.clean) };
+});
+
+app.get('/api/auth/profile-stats', async ({ headers, query, set }) => {
+  set.headers['Cache-Control'] = 'private, no-store';
+  const user = await getAuthenticatedUserFromHeaders(headers);
+  if (!user) {
+    set.status = 401;
+    return { success: false, error: 'Not authenticated' };
+  }
+
+  let days;
   try {
-    // Получаем токен из cookie
-    const cookieHeader = headers.cookie || '';
-    const cookies = cookieHeader.split(';').reduce((acc: Record<string, string>, cookie) => {
-      const [key, value] = cookie.trim().split('=');
-      if (key && value) {
-        acc[key] = value;
-      }
-      return acc;
-    }, {});
+    days = localDays(query.zone || 'UTC');
+  } catch {
+    set.status = 400;
+    return { success: false, error: 'Invalid time zone' };
+  }
+  const filter = ownedGames(new mongoose.Types.ObjectId(user.userId));
+  // Include the boundary in every time zone, then trim by the player's calendar day.
+  const since = new Date(Date.parse(days.start) - DAY);
+  const [total, games, solutions] = await Promise.all([
+    Game.countDocuments(filter),
+    Game.find({ ...filter, endedAt: { $gte: since } })
+      .sort({ endedAt: 1, _id: 1 })
+      .select('roomId whitePlayer.userId result startedAt endedAt timer vsBot gameMode').lean(),
+    PuzzleCompletion.find(personalSolutions(user.userId))
+      .select('solvedAt clean difficulty').sort({ solvedAt: 1, _id: 1 }).lean(),
+  ]);
+  const reports = await GameAnalysis.find({ gameId: { $in: games.map(game => game.roomId) }, status: 'done' })
+    .select('gameId result.counters.white.accuracy result.counters.black.accuracy').lean();
+  const analyzed = new Map(reports.map(report => [report.gameId, {
+    white: report.result?.counters?.white?.accuracy,
+    black: report.result?.counters?.black?.accuracy,
+  }]));
 
-    const authToken = cookies.authToken;
-    if (!authToken) {
-      return {
-        success: false,
-        error: 'Not authenticated'
-      };
-    }
+  return {
+    success: true, today: days.today, total,
+    games: gameStats(games, user.userId, days, analyzed),
+    puzzles: puzzleStats(solutions.map(row => ({
+      solvedAt: row.solvedAt, clean: row.clean!, difficulty: row.difficulty!,
+    })), days),
+  };
+}, { query: t.Object({ zone: t.Optional(t.String({ maxLength: 80 })) }) });
 
-    const payload = await verifyToken(authToken);
-    if (!payload) {
-      return {
-        success: false,
-        error: 'Invalid token'
-      };
-    }
-
-    const userId = new mongoose.Types.ObjectId(payload.userId);
-
-    // Получаем параметры пагинации
-    const pageParam = typeof query === 'object' && query !== null && 'page' in query ? query.page : undefined;
-    const limitParam = typeof query === 'object' && query !== null && 'limit' in query ? query.limit : undefined;
-    const page = parseInt(String(pageParam || '1')) || 1;
-    const limit = Math.min(parseInt(String(limitParam || '10')) || 10, 50); // Максимум 50 игр за раз
+app.get('/api/auth/my-games', async ({ headers, query, set }) => {
+  try {
+    set.headers['Cache-Control'] = 'private, no-store';
+    const user = await getAuthenticatedUserFromHeaders(headers);
+    if (!user) return { success: false, error: 'Not authenticated' };
+    const userId = new mongoose.Types.ObjectId(user.userId);
+    const page = Math.max(1, parseInt(query.page || '1', 10) || 1);
+    const limit = Math.max(1, Math.min(parseInt(query.limit || '10', 10) || 10, 50));
     const skip = (page - 1) * limit;
-
-    // Строим запрос для игр пользователя
+    const { opponent, from, until } = query;
+    const start = Number(from), end = Number(until);
+    if ((from || until) && !(Number.isSafeInteger(start) && Number.isSafeInteger(end)
+      && start > 0 && end > start && end - start <= 2 * DAY && end <= 8640000000000000)) {
+      set.status = 400;
+      return { success: false, error: 'Invalid date range' };
+    }
     const queryFilter = {
-      $or: [
-        { 'whitePlayer.userId': userId },
-        { 'blackPlayer.userId': userId }
-      ]
+      ...ownedGames(userId),
+      ...(opponent === 'bot' || opponent === 'human' ? { vsBot: opponent === 'bot' } : {}),
+      ...(from ? { endedAt: { $gte: new Date(start), $lt: new Date(end) } } : {}),
     };
 
     // Получаем игры с пагинацией
     const games = await Game.find(queryFilter)
-      .sort({ endedAt: -1 }) // Новые игры сначала
+      .sort({ endedAt: -1, _id: -1 }) // Новые игры сначала
       .skip(skip)
       .limit(limit)
       .lean();
@@ -3100,7 +3138,7 @@ app.get('/api/auth/my-games', async ({ headers, query }) => {
       const moveHistory = Array.isArray(game.moveHistory) ? game.moveHistory : [];
       
       // Определяем цвет пользователя в игре
-      const userColor = game.whitePlayer?.userId?.toString() === payload.userId ? 'white' : 'black';
+      const userColor = game.whitePlayer?.userId?.toString() === user.userId ? 'white' : 'black';
       const opponent = userColor === 'white' ? game.blackPlayer : game.whitePlayer;
       
       // Определяем результат для пользователя
@@ -3125,6 +3163,10 @@ app.get('/api/auth/my-games', async ({ headers, query }) => {
           ...game.result,
           userResult
         },
+        vsBot: game.vsBot,
+        timeControl: gameTimeControl(game, userColor),
+        finish: gameFinish(game),
+        canAnalyze: !game.excludedFromAnalysis && game.gameMode !== 'twoQueens' && moveHistory.length > 0,
         moveCount: moveHistory.length,
         startedAt: game.startedAt,
         endedAt: game.endedAt
@@ -3151,7 +3193,10 @@ app.get('/api/auth/my-games', async ({ headers, query }) => {
 }, {
   query: t.Object({
     page: t.Optional(t.String()),
-    limit: t.Optional(t.String())
+    limit: t.Optional(t.String()),
+    opponent: t.Optional(t.String()),
+    from: t.Optional(t.String()),
+    until: t.Optional(t.String())
   })
 });
 
@@ -5229,7 +5274,7 @@ app.get('/api/puzzles/:id', async ({ params, set }) => {
   }
 });
 
-app.post('/api/puzzles/:id/complete', async ({ params, body, set }) => {
+app.post('/api/puzzles/:id/complete', async ({ params, body, headers, set }) => {
   const { id } = params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
     set.status = 400;
@@ -5242,7 +5287,7 @@ app.post('/api/puzzles/:id/complete', async ({ params, body, set }) => {
 
   try {
     const solvedAt = new Date();
-    const puzzle = await Puzzle.findOne({ _id: id, isBlocked: { $ne: true } }).select('solution').lean();
+    const puzzle = await Puzzle.findOne({ _id: id, isBlocked: { $ne: true } }).select('solution difficulty').lean();
     if (!puzzle) {
       set.status = 404;
       return { success: false, error: 'Puzzle not found' };
@@ -5259,12 +5304,16 @@ app.post('/api/puzzles/:id/complete', async ({ params, body, set }) => {
       return { success: false, error: 'Moves do not match the puzzle solution' };
     }
 
+    const user = await getAuthenticatedUserFromHeaders(headers);
+    const personal = user && typeof body.clean === 'boolean'
+      ? { userId: user.userId, clean: body.clean, difficulty: puzzle.difficulty }
+      : {};
     await PuzzleCompletion.updateOne(
       { _id: body.attemptId },
-      { $setOnInsert: { puzzleId: puzzle._id, solvedAt } },
+      { $setOnInsert: { puzzleId: puzzle._id, solvedAt, ...personal } },
       { upsert: true }
     );
-    return { success: true };
+    return { success: true, personal: 'userId' in personal };
   } catch (error) {
     console.error('Record puzzle completion error:', error);
     set.status = 500;
@@ -5273,6 +5322,7 @@ app.post('/api/puzzles/:id/complete', async ({ params, body, set }) => {
 }, {
   body: t.Object({
     attemptId: t.String(),
+    clean: t.Optional(t.Boolean()),
     moves: t.Array(t.Tuple([t.Integer(), t.Integer(), t.Integer(), t.Integer()]), { minItems: 1 }),
   }),
 });

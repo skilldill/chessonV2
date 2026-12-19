@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { MEM_AVATARS } from "../../constants/avatars";
 import { useProfileData } from "../../hooks/useProfileData";
 
+const accountButton = "flex h-11 w-11 sm:w-32 cursor-pointer items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-2 text-sm font-semibold text-white/80 transition hover:bg-white/[0.08] active:scale-[0.98]";
+
 export const AppTopBar = () => {
   const { i18n, t } = useTranslation();
   const history = useHistory();
@@ -69,10 +71,12 @@ export const AppTopBar = () => {
               <button
                 type="button"
                 onClick={() => history.push("/profile")}
-                className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-sm font-semibold text-white/80 transition hover:bg-white/[0.08] active:scale-[0.98]"
+                className={accountButton}
+                aria-label={t("profile.title") + " · @" + name}
+                title={"@" + name}
               >
-                <img src={MEM_AVATARS[avatarIndex]} alt="" className="h-7 w-7 rounded-full" />
-                <span className="hidden sm:inline">@{name}</span>
+                <img src={MEM_AVATARS[avatarIndex]} alt="" className="h-7 w-7 shrink-0 rounded-full" />
+                <span className="hidden truncate sm:inline">@{name}</span>
               </button>
             ) : !isAuthRoute ? (
               <Link
@@ -86,7 +90,7 @@ export const AppTopBar = () => {
             <button
               type="button"
               onClick={handleOpenLanguageModal}
-              className="h-10 rounded-lg border cursor-pointer border-white/15 bg-white/[0.04] px-3 text-sm font-semibold text-white/80 transition hover:bg-white/[0.08]"
+              className={!loading && name ? accountButton : "h-10 rounded-lg border cursor-pointer border-white/15 bg-white/[0.04] px-3 text-sm font-semibold text-white/80 transition hover:bg-white/[0.08]"}
               aria-label={t("language.chooseTitle")}
             >
               {currentLanguageLabel}

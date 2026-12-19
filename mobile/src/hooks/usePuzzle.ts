@@ -4,7 +4,7 @@ import { JSChessEngine } from "react-chessboard-ui";
 import { API_PREFIX } from "../constants/api";
 import type { ChessColor, MoveData } from "../types";
 import type { Puzzle } from "../types/puzzle";
-import { recordResult } from "../utils/puzzleTraining";
+import { reportPuzzleCompletion } from "../utils/puzzleTraining";
 import { isPuzzlePlayable } from "../utils/puzzleValidation";
 
 type PuzzleStatus = "idle" | "loading" | "ready" | "error";
@@ -153,8 +153,7 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
       setIsLocked(true);
       if (!completionReportedRef.current) {
         completionReportedRef.current = true;
-        recordResult(cleanAttempt.current);
-        void reportPuzzleCompletion(puzzle.id, nextHistory).catch(() => undefined);
+        reportPuzzleCompletion(puzzle.id, nextHistory, cleanAttempt.current);
       }
       return;
     }
@@ -228,15 +227,4 @@ function isSameMove(a: MoveData, b: MoveData): boolean {
     && a.to[1] === b.to[1]
     && a.figure.color === b.figure.color
     && a.figure.type === b.figure.type;
-}
-
-async function reportPuzzleCompletion(puzzleId: string, history: MoveData[]) {
-  const attemptId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
-  const moves = history.filter((_, index) => index % 2 === 0).map(({ from, to }) => [...from, ...to]);
-  await fetch(`${API_PREFIX}/puzzles/${puzzleId}/complete`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ attemptId, moves }),
-    keepalive: true,
-  });
 }

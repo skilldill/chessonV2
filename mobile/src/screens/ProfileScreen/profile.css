@@ -1,0 +1,154 @@
+.pf-screen {
+  --line: #ffffff19;
+  --muted: #acafbd;
+  --mint: #78ebc4;
+  --purple: #c1b6ff;
+  background: #070709;
+  min-height: calc(100dvh - 77px);
+  color: #fafafa;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.pf-layout { max-width: 1088px; padding: 20px 24px 64px; display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; margin: auto; }
+.pf-screen button, .pf-screen a { cursor: pointer; transition: background-color .15s, color .15s; }
+.pf-screen button:disabled { cursor: default; opacity: .35; }
+.pf-screen :focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.pf-screen small { font-size: 13px; font-weight: 400; color: var(--muted); }
+.pf-between, .pf-user, .pf-meta, .pf-game, .pf-range, .pf-menu-actions button, .pf-legend { display: flex; align-items: center; gap: 10px; }
+.pf-between { justify-content: space-between; }
+.pf-layout nav { color: var(--muted); font-weight: 500; }
+.pf-layout nav > a { padding-block: 8px; }
+.pf-menu { position: relative; }
+.pf-menu-trigger { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; }
+.pf-menu-trigger:hover, .pf-menu-trigger[aria-expanded=true], .pf-menu-actions button:hover { color: white; background: #ffffff10; }
+.pf-menu-actions { position: absolute; z-index: 10; top: calc(100% + 6px); right: 0; width: 196px; padding: 6px; border: 1px solid var(--line); border-radius: 16px; background: #1b1b20; color: #fafafa; box-shadow: 0 12px 32px #0008; }
+.pf-menu-actions button { width: 100%; padding: 0 12px; min-height: 44px; border-radius: 10px; }
+.pf-menu-actions .pf-sign-out { margin-top: 4px; background: #ff46571c; color: #ff747e; }
+.pf-menu-actions .pf-sign-out:hover { background: #ff465734; color: #ff98a6; }
+.pf-menu-actions p { padding: 8px 10px; font-size: 13px; }
+.pf-layout header { margin: 4px 0 8px; flex-wrap: wrap; gap: 20px; }
+.pf-user { gap: 18px; min-width: 0; max-width: 100%; color: var(--muted); }
+.pf-avatar { width: 84px; border-radius: 50%; padding: 3px; flex: none; background: linear-gradient(140deg,#93fcd2,#9686ff); }
+.pf-avatar img { width: 100%; aspect-ratio: 1; object-fit: cover; border: 3px solid #13151c; border-radius: inherit; background: #211e33; }
+.pf-user h1 { font-size: 32px; line-height: 1.15; letter-spacing: -.035em; color: white; font-weight: 750; margin-bottom: 5px; overflow-wrap: anywhere; }
+.pf-meta { margin-top: 2px; flex-wrap: wrap; gap: 2px 14px; }
+.pf-action { color: var(--purple); font-weight: 600; }
+.pf-action:hover, .pf-layout nav > a:hover { color: white; }
+.pf-toggle { background: #ffffff09; border: 1px solid var(--line); padding: 4px; display: flex; border-radius: 14px; font-weight: 550; }
+.pf-toggle button { padding: 9px 16px; border-radius: 10px; color: var(--muted); }
+.pf-toggle button:hover, .pf-range button:not(:disabled):hover, .pf-icon:hover, .pf-review:hover { background: #ffffff15; color: white; }
+.pf-toggle button[aria-pressed=true] { color: #fff; background: #5140ba; box-shadow: inset 0 1px #ffffff38; }
+.pf-panel { padding: 24px; background: #141418; border: 1px solid var(--line); border-radius: 24px; min-width: 0; }
+.pf-panel > h2, .pf-between h2 { font-size: 21px; font-weight: 700; line-height: 1.25; letter-spacing: -.025em; }
+.pf-summary { display: grid; grid-template-columns: repeat(4,1fr); background: linear-gradient(115deg,#18352f,#182127 45%,#29243f); border-color: #b7ffe52b; padding-block: 26px; }
+.pf-summary div { padding-left: 12%; }
+.pf-summary div + div { border-left: 1px solid #ffffff20; }
+.pf-summary div:first-child { padding-left: 4%; }
+.pf-summary span { color: #e4e6ed; font-weight: 550; }
+.pf-summary small { color: #c3c6d0; }
+.pf-summary strong { display: block; font-size: 41px; line-height: 1.1; letter-spacing: -.035em; margin: 7px 0 4px; }
+.pf-win { color: var(--mint); }
+.pf-loss { color: #ff98a6; }
+.pf-draw { color: #d3cbff; }
+.pf-calendar .pf-toggle button { padding: 5px 13px; }
+.pf-range { color: var(--muted); font-size: 13px; margin: 2px 0 13px; }
+.pf-range button, .pf-review, .pf-icon { color: #c7c7d4; display: grid; place-items: center; font-size: 22px; background: #ffffff0a; width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0; line-height: 1; }
+.pf-grid { display: grid; grid-template-rows: 18px repeat(7,auto); align-items: center; gap: 3px; }
+.pf-grid span { font-size: 11px; color: var(--muted); line-height: 1; pointer-events: none; white-space: nowrap; }
+.pf-day, .pf-legend i { width: 100%; aspect-ratio: 1; border-radius: 3px; background: #28292f; }
+.pf-calendar [data-level="1"] { background: #23594e; }
+.pf-calendar [data-level="2"] { background: #328670; }
+.pf-calendar [data-level="3"] { background: #49bf9b; }
+.pf-calendar [data-level="4"] { background: var(--mint); }
+.pf-day[aria-current=date] { box-shadow: inset 0 0 0 1px #ffffffa1; }
+.pf-day:hover, .pf-day[aria-pressed=true] { outline: 2px solid white; outline-offset: 1px; }
+.pf-caption { color: #cdcdd7; margin-top: 16px; flex-wrap: wrap; font-size: 13px; }
+.pf-legend { gap: 4px; color: var(--muted); font-size: 12px; }
+.pf-legend i { width: 13px; }
+.pf-columns, .pf-training { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: 18px; }
+.pf-history { display: flex; flex-direction: column; }
+.pf-game { padding: 13px 0; gap: 13px; }
+.pf-match + .pf-match, .pf-game + .pf-game { border-top: 1px solid var(--line); }
+.pf-match summary { cursor: pointer; list-style: none; }
+.pf-match summary::-webkit-details-marker { display: none; }
+.pf-match summary:hover .pf-player b { color: var(--purple); }
+.pf-caret { color: var(--muted); display: inline-block; font-size: 13px; vertical-align: 2px; }
+.pf-match[open] .pf-caret { transform: rotate(180deg); vertical-align: -2px; }
+.pf-details { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 12px; margin-bottom: 12px; color: #d3d5df; background: #ffffff08; border-radius: 12px; font-size: 13px; }
+.pf-details a { margin-left: auto; }
+.pf-game img { width: 42px; height: 42px; background: #232331; border-radius: 50%; }
+.pf-player { min-width: 0; flex: 1; }
+.pf-game b, .pf-game small { display: block; }
+.pf-player b { font-size: 16px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.pf-outcome { text-align: right; }
+.pf-review { font-size: 18px; color: var(--purple); }
+.pf-pages { justify-content: center; margin: auto 0 0; padding-top: 6px; gap: 16px; }
+.pf-empty { text-align: center; margin: auto; color: var(--muted); padding: 40px 0; }
+.pf-bar { display: flex; border-radius: 8px; overflow: hidden; height: 10px; margin: 18px 0 12px; background: #29292e; }
+.pf-wins { background: var(--mint); }
+.pf-draws { background: var(--purple); }
+.pf-losses { background: #ff98a6; }
+.pf-counts { flex-wrap: wrap; color: #c4c5d0; }
+.pf-counts i { display: inline-block; vertical-align: 1px; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.pf-counts b { color: #fff; margin-left: 3px; }
+.pf-list { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 17px; display: grid; gap: 12px; }
+.pf-list div { display: flex; gap: 8px; justify-content: space-between; align-items: center; }
+.pf-list dt { color: #cacbd6; }
+.pf-list dd { font-weight: 650; display: flex; justify-content: end; gap: 16px; white-space: nowrap; align-items: baseline; }
+.pf-list dd:has(small) { display: grid; grid-template-columns: auto 46px; text-align: right; }
+.pf-training { margin-top: 20px; gap: 32px; }
+.pf-training > div > p { font-size: 13px; color: var(--muted); margin: 12px 4px 0; }
+.pf-totals { color: #c4c5d0; align-items: start; }
+.pf-totals b { display: block; color: white; font-size: 24px; }
+.pf-modal { width: min(440px,94vw); max-height: 92dvh; margin: auto; border-radius: 24px; background: #141418; color: white; }
+.pf-modal::backdrop { background: #050507bc; backdrop-filter: blur(7px); }
+.pf-modal form { display: grid; gap: 20px; margin-top: 18px; }
+.pf-modal input { width: 100%; background: #09090c; padding: 12px; border-radius: 10px; border: 1px solid var(--line); margin-top: 8px; }
+.pf-avatars, .pf-themes { display: flex; gap: 8px; margin-top: 10px; }
+.pf-avatars { display: grid; grid-template-columns: repeat(4,1fr); }
+.pf-avatars button, .pf-themes button { background: #ffffff08; border: 2px solid transparent; padding: 4px; border-radius: 14px; }
+.pf-avatars img { border-radius: 10px; aspect-ratio: 1; object-fit: cover; }
+.pf-themes button { flex: 1; font-size: 13px; padding-block: 10px; }
+.pf-themes span { display: grid; grid-template-columns: 1fr 1fr; width: 34px; height: 34px; margin: 0 auto 6px; border-radius: 6px; overflow: hidden; }
+.pf-modal button[aria-pressed=true] { border-color: var(--purple); background: #7960ff24; }
+.pf-primary { background: #5842d9; padding: 11px 22px; border-radius: 12px; font-weight: 600; }
+@media (max-width: 870px) {
+  .pf-panel { padding: 18px; }
+  .pf-columns, .pf-training { grid-template-columns: minmax(0,1fr); }
+  .pf-calendar .pf-range { justify-content: center; margin: 12px 0; }
+  .pf-summary div { padding-left: 8%; }
+  .pf-layout header .pf-toggle { width: 100%; }
+  .pf-layout header .pf-toggle button { flex: 1; }
+}
+@media (max-width: 620px) {
+  .pf-layout { padding: 10px 14px 36px; gap: 12px; }
+  .pf-screen { font-size: 13px; }
+  .pf-user { gap: 12px; }
+  .pf-avatar { width: 64px; }
+  .pf-user h1 { font-size: 25px; }
+  .pf-layout header { margin: 0 0 2px; gap: 16px; }
+  .pf-toggle button, .pf-calendar .pf-toggle button { padding-inline: 8px; white-space: nowrap; }
+  .pf-panel { padding: 16px; border-radius: 19px; }
+  .pf-summary { grid-template-columns: 1fr 1fr; row-gap: 18px; padding-block: 20px; }
+  .pf-summary div:nth-child(odd) { padding-left: 4%; border-left: none; }
+  .pf-summary div:nth-child(even) { padding-left: 14%; }
+  .pf-summary strong { font-size: 31px; margin: 4px 0 2px; }
+  .pf-screen small { font-size: 12px; }
+  .pf-panel > h2, .pf-between h2 { font-size: 18px; }
+  .pf-columns { gap: 12px; }
+  .pf-training { gap: 17px; }
+  .pf-game { gap: 9px; }
+  .pf-player b { font-size: 14px; }
+  .pf-game img { width: 34px; height: 34px; }
+  .pf-caption { font-size: 12px; gap: 4px; }
+  .pf-legend i { width: 10px; }
+  .pf-legend { gap: 3px; }
+  .pf-counts { gap: 6px; font-size: 12px; }
+}
+@media (max-width: 370px) {
+  .pf-game img { display: none; }
+  .pf-layout { padding-inline: 10px; }
+  .pf-panel { padding: 13px; }
+  .pf-between h2 { font-size: 16px; }
+  .pf-toggle button, .pf-calendar .pf-toggle button { padding-inline: 5px; }
+}
