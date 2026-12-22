@@ -1,3 +1,4 @@
+import { PrivacyLinks } from "../../components/PrivacyLinks";
 import { useState, useEffect } from "react";
 import { useHistory, useLocation, Link } from "react-router-dom";
 import { API_PREFIX } from "../../constants/api";
@@ -132,6 +133,7 @@ export const ResetPasswordScreen = () => {
                   {loading ? t("auth.resetting") : t("auth.resetPassword")}
                 </button>
               </form>
+              <PrivacyLinks />
 
               <div className="flex flex-col items-center gap-2 text-sm">
                 <Link

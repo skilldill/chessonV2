@@ -22,6 +22,7 @@ type AdminUser = {
   avatar: string;
   gamesPlayed: number;
   emailVerified: boolean;
+  signupConsent?: { acceptedAt: string; version: string; language: 'ru' | 'en' } | null;
   isBlocked: boolean;
   blockedReason: string | null;
   blockedAt: string | null;
@@ -214,7 +215,9 @@ function App() {
 
   const handleDelete = useCallback(
     async (user: AdminUser) => {
-      const confirmed = window.confirm(`Delete user ${user.login}? This action cannot be undone.`);
+      const confirmed = window.confirm(
+        `Delete user ${user.login}? Their games will be kept with an anonymous player in their place. This cannot be undone.`
+      );
       if (!confirmed) {
         return;
       }
@@ -627,6 +630,7 @@ function App() {
                   <th>Games played</th>
                   <th>Status</th>
                   <th>Verified</th>
+                  <th>Signup consent</th>
                   <th>Created</th>
                   <th>Actions</th>
                 </tr>
@@ -634,11 +638,11 @@ function App() {
               <tbody>
                 {loadingUsers ? (
                   <tr>
-                    <td colSpan={8} className="empty">Loading users...</td>
+                    <td colSpan={9} className="empty">Loading users...</td>
                   </tr>
                 ) : users.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="empty">No users found</td>
+                    <td colSpan={9} className="empty">No users found</td>
                   </tr>
                 ) : (
                   users.map((user) => (
@@ -656,6 +660,18 @@ function App() {
                         <span className={user.emailVerified ? 'pill verified' : 'pill unverified'}>
                           {user.emailVerified ? 'Verified' : 'Unverified'}
                         </span>
+                      </td>
+                      <td>
+                        {user.signupConsent ? (
+                          <span
+                            className="pill verified"
+                            title={`${new Date(user.signupConsent.acceptedAt).toLocaleString()} · ${user.signupConsent.language.toUpperCase()} · v${user.signupConsent.version}`}
+                          >
+                            Recorded
+                          </span>
+                        ) : user.signupConsent === null ? (
+                          <span className="pill unverified">No record</span>
+                        ) : '—'}
                       </td>
                       <td>{new Date(user.createdAt).toLocaleDateString()}</td>
                       <td>

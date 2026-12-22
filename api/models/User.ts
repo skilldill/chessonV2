@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
+import type { SignupConsent } from '../utils/signupConsent';
 
 export interface IAppearance {
   chessboardTheme?: string;
@@ -8,6 +9,7 @@ export interface IUser extends Document {
   login: string;
   password: string;
   email: string;
+  signupConsent?: SignupConsent;
   name?: string;
   avatar?: string;
   appearance?: IAppearance;
@@ -43,6 +45,15 @@ const UserSchema = new Schema<IUser>(
       trim: true,
       lowercase: true,
       index: true
+    },
+    signupConsent: {
+      type: new Schema<SignupConsent>({
+        acceptedAt: { type: Date, required: true },
+        version: { type: String, required: true },
+        language: { type: String, enum: ['ru', 'en'], required: true },
+      }, { _id: false }),
+      immutable: true,
+      select: false,
     },
     name: {
       type: String,

@@ -7,6 +7,7 @@ const sharedSlugs = [
   'play-chess-with-bot',
   'play-chess-with-friends-link',
   'privacy-policy',
+  'signup-consent',
   'release-notes',
   'terms-of-use',
 ];

@@ -1,3 +1,4 @@
+import { PrivacyLinks } from "../../components/PrivacyLinks";
 import { useState } from 'react';
 import { API_PREFIX } from '../../constants/api';
 import { useTranslation } from 'react-i18next';
@@ -38,8 +39,8 @@ const ForgotPasswordScreen: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-full flex flex-col justify-center items-center py-6 px-4" style={{ height: window.innerHeight }}>
-      <div className="auth-card relative flex flex-col items-center fadeIn" style={{ minHeight: 320 }}>
+    <div className="w-full h-dvh flex flex-col items-center py-6 px-4 overflow-y-auto">
+      <div className="auth-card relative my-auto flex flex-col items-center fadeIn" style={{ minHeight: 320 }}>
         <div className="auth-card-blur" />
         <div className="w-full flex flex-col items-center relative z-10 gap-6 py-8 px-5">
           <h3 className="text-white text-center text-2xl font-semibold">
@@ -86,6 +87,7 @@ const ForgotPasswordScreen: React.FC = () => {
                   {loading ? t("auth.sending") : t("auth.send")}
                 </button>
               </form>
+              <PrivacyLinks />
 
               <button
                 type="button"

@@ -11,6 +11,7 @@ const {
 	canonicalUrl,
 	ogImage,
 	locale,
+	privacyDocument = false,
 } = Astro.props;
 
 const alternates = getPageAlternates(canonicalUrl);
@@ -136,10 +137,10 @@ const breadcrumbSchema = {
 	</head>
 
 	<body>
-		<YandexMetrika />
+		{!privacyDocument && <YandexMetrika />}
 		<slot />
-		<SiteSnow />
-		<div id="cookie-banner" class="cookie-banner" hidden>
+		{!privacyDocument && <SiteSnow />}
+		{!privacyDocument && <div id="cookie-banner" class="cookie-banner" hidden>
 			<div class="cookie-content">
 				<p class="cookie-text">
 					{lang === "en"
@@ -148,7 +149,7 @@ const breadcrumbSchema = {
 				</p>
 				<button id="cookie-ok" type="button" class="cookie-btn">{lang === "en" ? "OK" : "Ок"}</button>
 			</div>
-		</div>
+		</div>}
 		<script>
 			(function () {
 				const COOKIE_KEY = "chesson_cookie_banner_accepted_v1";

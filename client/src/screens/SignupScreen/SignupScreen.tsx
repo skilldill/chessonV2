@@ -1,3 +1,6 @@
+import { getAppLanguage, type AppLanguage } from "../../i18n";
+import { SIGNUP_CONSENT_VERSION } from "../../constants/privacy";
+import { PrivacyLinks } from "../../components/PrivacyLinks";
 import { useState, useEffect } from "react";
 import { useHistory, Link } from "react-router-dom";
 import { API_PREFIX } from "../../constants/api";
@@ -6,6 +9,9 @@ import { useTranslation } from "react-i18next";
 export const SignupScreen = () => {
   const { t } = useTranslation();
   const history = useHistory();
+  const language = getAppLanguage();
+  const [acceptedLanguage, setAcceptedLanguage] = useState<AppLanguage | null>(null);
+  const accepted = acceptedLanguage === language;
   const [login, setLogin] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,6 +39,7 @@ export const SignupScreen = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!accepted || loading) return;
     setError("");
 
     if (password !== confirmPassword) {
@@ -54,7 +61,10 @@ export const SignupScreen = () => {
           "Content-Type": "application/json",
         },
         credentials: "include",
-        body: JSON.stringify({ login, email, password }),
+        body: JSON.stringify({
+          login, email, password,
+          signupConsent: { accepted, version: SIGNUP_CONSENT_VERSION, language },
+        }),
       });
 
       const data = await response.json();
@@ -62,6 +72,9 @@ export const SignupScreen = () => {
       if (data.success) {
         // Редирект на страницу с сообщением о подтверждении email
         history.push("/signup-success");
+      } else if (data.code === "SIGNUP_CONSENT_REQUIRED") {
+        setAcceptedLanguage(null);
+        setError(t("auth.consentRequired"));
       } else {
         setError(data.error || t("auth.signupErrorDefault"));
       }
@@ -74,8 +87,8 @@ export const SignupScreen = () => {
   };
 
   return (
-    <div className="w-full min-h-[calc(100vh-77px)] flex justify-center items-center">
-      <div className="w-[432px] relative rounded-xl border-[1px] border-[#364153] rounded-3xl overflow-hidden select-none fadeIn">
+    <div className="w-full min-h-[calc(100vh-77px)] px-4 py-6 flex justify-center items-center">
+      <div className="w-full max-w-[432px] relative border-[1px] border-[#364153] rounded-3xl overflow-hidden select-none fadeIn">
         <div className="w-[348px] h-[348px] rounded-full absolute top-[-174px] left-[-104px] bg-[#155DFC] z-30 blur-[200px]" />
         
         <div className="w-full flex flex-col items-center relative gap-[24px] z-40 py-[32px]">
@@ -83,7 +96,7 @@ export const SignupScreen = () => {
             {t("auth.signupTitle")}
           </h3>
 
-          <form onSubmit={handleSubmit} className="w-full flex flex-col items-center gap-[20px] px-[32px]">
+          <form onSubmit={handleSubmit} className="w-full flex flex-col items-center gap-[20px] px-5 sm:px-8">
             <div className="relative w-full">
               <input
                 type="text"
@@ -131,6 +144,22 @@ export const SignupScreen = () => {
               />
             </div>
 
+            <div className="w-full space-y-3">
+              <label className="flex cursor-pointer items-start gap-3 text-sm leading-5 text-white/85">
+                <input
+                  type="checkbox"
+                  name="signupConsent"
+                  checked={accepted}
+                  onChange={(e) => setAcceptedLanguage(e.target.checked ? language : null)}
+                  required
+                  disabled={loading}
+                  className="mt-0.5 size-5 shrink-0 cursor-pointer accent-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2"
+                />
+                {t("auth.signupConsent")}
+              </label>
+              <PrivacyLinks showConsent />
+            </div>
+
             {error && (
               <div className="bg-red-500/20 border border-red-500 text-red-300 px-4 py-3 rounded-lg text-sm w-full">
                 {error}
@@ -139,7 +168,7 @@ export const SignupScreen = () => {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !accepted}
               className="rounded-md text-sm font-semibold px-4 py-2 bg-[#4F39F6] text-white min-w-[126px] cursor-pointer transition-all duration-300 active:scale-95 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? t("auth.signingUp") : t("auth.signUp")}

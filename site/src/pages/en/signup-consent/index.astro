@@ -1,0 +1,40 @@
+---
+import PrivacyDocument from '../../../layouts/PrivacyDocument.astro';
+import { privacyEmail } from '../../../data/privacy';
+---
+
+<PrivacyDocument lang="en" document="signup-consent">
+  <p>
+    I voluntarily consent to the operator of ChessOn processing my personal data to create and maintain
+    my account on chesson.me and its game subdomains. I give this consent by ticking the box myself
+    and submitting the registration form. I can play as a guest without registering.
+  </p>
+  <h2>Data and purposes</h2>
+  <p>
+    ChessOn uses my email address for verification, account recovery and service messages,
+    my username for identification and sign-in, and my password hash to verify my password.
+    Account management also requires an account ID, creation and update dates, verification and restriction
+    status, verification and recovery tokens, and the date, time, language and version of my consent.
+  </p>
+  <p>
+    For my profile, history and statistics, ChessOn links my chosen display name, avatar and settings,
+    game records, puzzle results and tournament participation to my account.
+  </p>
+  <h2>Processing activities</h2>
+  <p>
+    I authorise the operator to collect, record, organise, accumulate, store, update, retrieve, use,
+    restrict, anonymise, delete and destroy these data automatically and when reviewing requests manually.
+    I authorise the transfer of necessary data to hosting provider Jino and the email provider to host the
+    service and deliver service messages.
+  </p>
+  <p>
+    This consent does not cover marketing emails, web analytics or disclosure of personal data to the public.
+  </p>
+  <h2>Duration and withdrawal</h2>
+  <p>
+    Consent applies from submission of the form until the purpose is fulfilled or I withdraw consent.
+    I can withdraw it by emailing <a href={'mailto:' + privacyEmail}>{privacyEmail}</a> with my username
+    and a request to withdraw consent. Unless another lawful basis applies, the operator stops processing
+    and destroys the data within the applicable statutory deadlines. Withdrawal may end access to my account.
+  </p>
+</PrivacyDocument>

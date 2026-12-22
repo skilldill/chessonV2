@@ -1,110 +1,102 @@
 ---
-import Layout from "../../../layouts/Layout.astro";
+import PrivacyDocument from '../../../layouts/PrivacyDocument.astro';
+import { privacyEmail } from '../../../data/privacy';
 ---
 
-<Layout
-	lang="en"
-	title="Privacy Policy | chesson.me"
-	description="Privacy Policy for chesson.me online chess service."
-	canonicalUrl="https://chesson.me/en/privacy-policy/"
-	ogImage="https://chesson.me/og.png"
-	locale="en_US"
->
-	<main class="bg-[#070707] text-white min-h-screen">
-		<section class="mx-auto w-[calc(100%-2rem)] max-w-4xl py-14 sm:py-20">
-			<h1 class="text-3xl sm:text-4xl font-bold">Privacy Policy</h1>
-			<p class="mt-4 text-white/70">Last updated: April 18, 2026</p>
+<PrivacyDocument lang="en" document="privacy-policy">
+  <p>
+    This policy explains how ChessOn processes data about visitors, guests and registered players
+    on chesson.me and its game subdomains. You can play as a guest without creating an account.
+  </p>
 
-			<div class="mt-10 space-y-10 text-white/85 leading-relaxed">
-				<section>
-					<h2 class="text-xl sm:text-2xl font-semibold text-white">1. General Information</h2>
-					<p class="mt-3">
-						The chesson.me website (the "Service") provides users with the ability to play chess online.
-					</p>
-					<p class="mt-3">
-						We respect your privacy and strive to protect user data.
-					</p>
-					<p class="mt-3">
-						By using the website, you agree to this Privacy Policy.
-					</p>
-				</section>
+  <h2>Registration and account access</h2>
+  <p>
+    We process registration data with your consent under Article 6, Part 1, Clause 1 of Russian
+    Federal Law No. 152-FZ on Personal Data. You can read the <a href="/en/signup-consent/">consent form</a>
+    before registering. You give consent by ticking a separate box and submitting the form.
+  </p>
+  <ul>
+    <li><strong>Email address.</strong> We use it to verify your email, recover access and send service messages.</li>
+    <li><strong>Username.</strong> We use it to identify your account and sign you in. Other players may see your username if you have not chosen a display name.</li>
+    <li><strong>Password hash.</strong> The server receives your password, computes a bcrypt hash and stores the hash to verify future sign-ins.</li>
+  </ul>
+  <p>
+    Account records also include an internal ID, creation and update dates, email verification status,
+    account restrictions and service tokens. For new registrations the server records the date and time
+    of consent, the language and the document version.
+  </p>
 
-				<section>
-					<h2 class="text-xl sm:text-2xl font-semibold text-white">2. What Data We Collect</h2>
-					<p class="mt-3">We may collect the following information:</p>
-					<ul class="mt-3 list-disc pl-5 space-y-2">
-						<li>Technical data (IP address, browser, device)</li>
-						<li>Website usage data (visited pages, actions)</li>
-						<li>Data you provide voluntarily (for example, during gameplay or interaction with the service)</li>
-					</ul>
-				</section>
+  <h2>Games, training and tournaments</h2>
+  <p>
+    ChessOn saves your chosen display name, avatar and board settings for your profile. Player and room IDs,
+    names, moves, timestamps and game results help us resume games, analyse positions and show your activity.
+    Puzzle records include attempt IDs, completion times, difficulty and results. These records may be linked
+    to your account when you sign in.
+  </p>
+  <p>
+    Opponents and spectators can see display names, avatars and the game in progress. Anyone with a game
+    analysis link can view moves and position evaluations. A tournament link may reveal players’ display names,
+    IDs, avatars and results. Choose a nickname you are comfortable sharing.
+  </p>
 
-				<section>
-					<h2 class="text-xl sm:text-2xl font-semibold text-white">3. Cookies</h2>
-					<p class="mt-3">We use cookies for:</p>
-					<ul class="mt-3 list-disc pl-5 space-y-2">
-						<li>Proper website functionality</li>
-						<li>Improving user experience</li>
-						<li>Analyzing service usage</li>
-					</ul>
-					<p class="mt-3">You can disable cookies in your browser settings.</p>
-				</section>
+  <h2>Technical data and analytics</h2>
+  <p>
+    When you connect, the server receives your IP address, browser and device information, the time and
+    the requested URL. Logs help diagnose issues and protect the service. To count analysis viewers,
+    we hash a visitor ID or a combination of the IP address and browser information.
+  </p>
+  <p>
+    Cookies keep you signed in for up to seven days and retain tournament management rights for up to one year.
+    Browser storage holds your guest ID, language, preferences and training results.
+    Clearing browser data may sign you out or prevent you from resuming a guest game.
+  </p>
+  <p>
+    On pages that use Yandex Metrica, your browser sends cookie identifiers, device information, page URLs,
+    referrals and interaction data to Yandex to measure traffic and usability.
+    See <a href="https://yandex.ru/support/metrica/ru/general/cookie-usage.html">Yandex’s list of cookies</a>.
+    You can restrict cookies in your browser. Registration consent does not cover web analytics.
+  </p>
 
-				<section>
-					<h2 class="text-xl sm:text-2xl font-semibold text-white">4. Analytics</h2>
-					<p class="mt-3">
-						We may use third-party analytics services (for example, Yandex Metrika or similar tools) to collect anonymized statistics.
-					</p>
-					<p class="mt-3">This data is used solely to improve the service.</p>
-				</section>
+  <h2>Processing and security</h2>
+  <p>
+    The operator collects, records, organises, accumulates, stores, updates, retrieves and uses data,
+    provides access for the purposes described here, and restricts, anonymises, deletes or destroys data.
+    Processing is automated. The operator also reviews requests manually, using the sender’s email address
+    and message to verify the request and respond.
+  </p>
+  <p>
+    ChessOn uses the Russian hosting provider Jino. The email provider processes the recipient address and
+    message contents to deliver service emails. Authorities may receive information when required by law.
+  </p>
+  <p>
+    We use HTTPS, password hashing, access checks and HttpOnly authentication cookies.
+    Password reset links expire after one hour. Keep your password and links from service emails private.
+  </p>
 
-				<section>
-					<h2 class="text-xl sm:text-2xl font-semibold text-white">5. How We Use Data</h2>
-					<p class="mt-3">Collected data is used for:</p>
-					<ul class="mt-3 list-disc pl-5 space-y-2">
-						<li>Website operation</li>
-						<li>Service quality improvements</li>
-						<li>Usage analysis</li>
-					</ul>
-					<p class="mt-3">We do not sell or share your data with third parties unless required.</p>
-				</section>
+  <h2>Retention and deletion</h2>
+  <p>
+    We process account data while needed to maintain the account, until you withdraw consent or the purpose
+    has been fulfilled. We keep game records for history, analysis and statistics, technical logs for diagnosis
+    and security, and correspondence while handling requests. When records no longer need to identify a player,
+    they must be destroyed or anonymised.
+  </p>
+  <p>
+    Once the purpose is fulfilled or you withdraw consent, the operator stops processing on that basis and
+    destroys data no longer needed within 30 days, unless the law provides otherwise. Processing may continue
+    only to the extent necessary under another lawful basis.
+  </p>
 
-				<section>
-					<h2 class="text-xl sm:text-2xl font-semibold text-white">6. Data Retention</h2>
-					<p class="mt-3">We retain data only for the period necessary for service operation.</p>
-				</section>
-
-				<section>
-					<h2 class="text-xl sm:text-2xl font-semibold text-white">7. Security</h2>
-					<p class="mt-3">
-						We take reasonable measures to protect data, but we cannot guarantee absolute security.
-					</p>
-				</section>
-
-				<section>
-					<h2 class="text-xl sm:text-2xl font-semibold text-white">8. Links to Third-Party Resources</h2>
-					<p class="mt-3">
-						The website may contain links to third-party resources. We are not responsible for their content or privacy policies.
-					</p>
-				</section>
-
-				<section>
-					<h2 class="text-xl sm:text-2xl font-semibold text-white">9. Policy Changes</h2>
-					<p class="mt-3">
-						We may update this Policy. By continuing to use the website, you agree to the updated version.
-					</p>
-				</section>
-
-				<section>
-					<h2 class="text-xl sm:text-2xl font-semibold text-white">10. Contacts</h2>
-					<p class="mt-3">
-						If you have any questions, you can contact us at:
-					</p>
-					<p class="mt-3">
-						Email: <a href="mailto:notifications@chesson.me" class="underline underline-offset-4 hover:text-white">notifications@chesson.me</a>
-					</p>
-				</section>
-			</div>
-		</section>
-	</main>
-</Layout>
+  <h2>Your rights and requests</h2>
+  <p>
+    You can ask what personal data is processed, its source, who can access it, how long it is kept and who
+    operates the service. You can request correction, restriction or destruction where provided by law,
+    withdraw consent or request that processing stop. You can also challenge the operator’s actions or
+    inaction before Roskomnadzor or a court.
+  </p>
+  <p>
+    Email <a href={'mailto:' + privacyEmail}>{privacyEmail}</a> with your username and request, preferably
+    from your account email. The operator may need additional information to verify account ownership.
+    Do not send passwords or verification codes. You may withdraw consent in the same way.
+    If your account cannot operate without these data, access to the account will end.
+  </p>
+</PrivacyDocument>

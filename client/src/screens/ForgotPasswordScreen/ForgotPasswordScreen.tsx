@@ -1,3 +1,4 @@
+import { PrivacyLinks } from "../../components/PrivacyLinks";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { API_PREFIX } from "../../constants/api";
@@ -91,6 +92,7 @@ export const ForgotPasswordScreen = () => {
                   {loading ? t("auth.sending") : t("auth.send")}
                 </button>
               </form>
+              <PrivacyLinks />
 
               <div className="flex flex-col items-center gap-2 text-sm">
                 <Link

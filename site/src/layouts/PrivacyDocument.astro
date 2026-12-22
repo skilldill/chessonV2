@@ -1,0 +1,72 @@
+---
+import Layout from './Layout.astro';
+import { SITE_URL } from '../data/localizedRoutes';
+import { SIGNUP_CONSENT_VERSION, privacyEmail } from '../data/privacy';
+
+interface Props {
+  lang: 'ru' | 'en';
+  document: 'privacy-policy' | 'signup-consent';
+}
+
+const { lang, document: slug } = Astro.props;
+const ru = lang === 'ru';
+const home = ru ? '/' : '/en/';
+const alternate = ru ? '/en/' : '/';
+const policy = ru ? 'Политика обработки персональных данных' : 'Privacy policy';
+const consent = ru ? 'Согласие на обработку персональных данных' : 'Consent to personal data processing';
+const isPolicy = slug === 'privacy-policy';
+const title = isPolicy ? policy : consent;
+const date = new Date(SIGNUP_CONSENT_VERSION).toLocaleDateString(ru ? 'ru-RU' : 'en-US', {
+  dateStyle: 'long', timeZone: 'UTC',
+});
+---
+<Layout
+  lang={lang}
+  title={title + ' | ChessOn'}
+  description={ru
+    ? 'Какие данные обрабатывает ChessOn, для чего они нужны и как связаться с оператором.'
+    : 'How ChessOn processes personal data, why we use it and how to contact the operator.'}
+  canonicalUrl={SITE_URL + home + slug + '/'}
+  ogImage={SITE_URL + '/og.png'}
+  locale={ru ? 'ru_RU' : 'en_US'}
+  privacyDocument
+>
+  <main class="min-h-screen bg-[#09090b] px-5 pb-16 text-zinc-100 sm:px-8">
+    <article class="mx-auto max-w-3xl">
+      <header class="flex items-center justify-between border-b border-white/10 py-6">
+        <a href={home} aria-label={ru ? 'На главную ChessOn' : 'ChessOn home'}>
+          <img src="/chesson-logo.svg" alt="ChessOn" class="h-8 w-auto" />
+        </a>
+        <a href={alternate + slug + '/'} lang={ru ? 'en' : 'ru'} class="text-sm text-indigo-300 hover:underline">
+          {ru ? 'English' : 'Русский'}
+        </a>
+      </header>
+      <h1 class="mt-10 text-balance text-3xl font-bold tracking-tight sm:text-5xl sm:leading-tight">{title}</h1>
+      <p class="mt-4 text-sm text-zinc-400">
+        {ru ? 'Редакция от' : 'Version dated'} <time datetime={SIGNUP_CONSENT_VERSION}>{date}</time>
+      </p>
+      <div class="my-8 rounded-2xl border border-indigo-400/25 bg-indigo-400/10 p-5 leading-7">
+        <p>{ru ? 'Оператор персональных данных — владелец сервиса ChessOn (физическое лицо).'
+          : 'The data controller is the individual who operates ChessOn.'}</p>
+        <a class="break-all font-medium text-indigo-200 underline underline-offset-4" href={'mailto:' + privacyEmail}>{privacyEmail}</a>
+      </div>
+      <div class="copy">
+        <slot />
+      </div>
+      <footer class="mt-10 flex flex-wrap justify-between gap-5 border-t border-white/10 pt-6 text-sm text-indigo-300">
+        <a class="hover:underline" href={home + (isPolicy ? 'signup-consent/' : 'privacy-policy/')}>{isPolicy ? consent : policy}</a>
+        <a class="hover:underline" href={home}>{ru ? 'На главную' : 'Home'}</a>
+      </footer>
+    </article>
+  </main>
+</Layout>
+
+<style>
+  .copy { color: #d4d4d8; line-height: 1.75; overflow-wrap: anywhere; }
+  .copy :global(h2) { color: white; font-size: 1.3rem; line-height: 1.35; font-weight: 650; margin: 2rem 0 .75rem; }
+  .copy :global(p), .copy :global(li) { margin-top: .75rem; }
+  .copy :global(strong) { color: #fafafa; font-weight: 600; }
+  .copy :global(a) { color: #c7d2fe; text-decoration: underline; text-underline-offset: .2em; }
+  .copy :global(ul) { list-style: disc; padding-left: 1.3rem; }
+  .copy :global(li::marker) { color: #a5b4fc; }
+</style>

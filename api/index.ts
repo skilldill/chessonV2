@@ -24,6 +24,8 @@ import { getDailyPlayerCounts, getWeeklyPlayerRetention } from './utils/adminPla
 import { DAY, gameFinish, gameStats, gameTimeControl, localDays, puzzleStats } from './utils/profileStats';
 import { getDailyPuzzleCounts } from './utils/adminPuzzleStats';
 import { hashPassword, comparePassword } from './utils/password';
+import { recordSignupConsent } from './utils/signupConsent';
+import { deleteUserAndAnonymizeGames, saveFinishedGame } from './utils/gamePrivacy';
 import { createToken, verifyToken } from './utils/jwt';
 import { sendVerificationEmail, sendPasswordResetEmail, sendTestEmail } from './utils/email';
 import { chessBot, type BotDifficulty } from './src/modules/chess-bot';
@@ -349,6 +351,7 @@ function formatAdminUser(user: any, gamesPlayed = 0) {
     name: user.name || null,
     avatar: user.avatar || '0',
     emailVerified: user.emailVerified,
+    signupConsent: user.signupConsent ?? null,
     isBlocked: Boolean(user.isBlocked),
     blockedReason: user.blockedReason || null,
     blockedAt: user.blockedAt || null,
@@ -647,7 +650,7 @@ async function saveGameToDatabase(room: Room, roomId: string) {
 
       // Сохраняем в базу данных
       const game = new Game(gameData);
-      await game.save();
+      await saveFinishedGame(game);
       await handleTournamentGameFinished(roomId, room);
       
       console.log(`✅ Game saved to database: roomId=${roomId}, result=${gameData.result.resultType}, moveHistory length=${game.moveHistory?.length || 0}`);
@@ -2582,8 +2585,18 @@ app.post('/api/bot/move', async ({ body, set }) => {
 
 // Auth endpoints
 // Регистрация пользователя
-app.post('/api/auth/signup', async ({ body, request, set }) => {
+app.post('/api/auth/signup', async ({ body, set }) => {
   try {
+    const signupConsent = recordSignupConsent(body.signupConsent);
+    if (!signupConsent) {
+      set.status = 400;
+      return {
+        success: false,
+        code: 'SIGNUP_CONSENT_REQUIRED',
+        error: 'Consent to the current personal data processing terms is required'
+      };
+    }
+
     const { login, password, email } = body;
 
     // Валидация входных данных
@@ -2646,6 +2659,7 @@ app.post('/api/auth/signup', async ({ body, request, set }) => {
       login: login.toLowerCase(),
       password: hashedPassword,
       email: email.toLowerCase(),
+      signupConsent,
       emailVerified: false,
       emailVerificationToken: emailVerificationToken
     });
@@ -2681,7 +2695,8 @@ app.post('/api/auth/signup', async ({ body, request, set }) => {
   body: t.Object({
     login: t.String(),
     password: t.String(),
-    email: t.String()
+    email: t.String(),
+    signupConsent: t.Optional(t.Unknown())
   })
 });
 
@@ -4060,6 +4075,7 @@ app.get('/api/admin/users', async ({ headers, query, set }) => {
 
     const [users, total] = await Promise.all([
       User.find(filter)
+        .select('+signupConsent')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit),
@@ -4149,7 +4165,7 @@ app.get('/api/admin/users/:id', async ({ headers, params, set }) => {
   }
 
   try {
-    const user = await User.findById(params.id);
+    const user = await User.findById(params.id).select('+signupConsent');
     if (!user) {
       set.status = 404;
       return {
@@ -4186,7 +4202,7 @@ app.patch('/api/admin/users/:id', async ({ headers, params, body, set }) => {
   }
 
   try {
-    const user = await User.findById(params.id);
+    const user = await User.findById(params.id).select('+signupConsent');
     if (!user) {
       set.status = 404;
       return {
@@ -4250,7 +4266,7 @@ app.patch('/api/admin/users/:id/resend-verification', async ({ headers, params, 
   }
 
   try {
-    const user = await User.findById(params.id);
+    const user = await User.findById(params.id).select('+signupConsent');
     if (!user) {
       set.status = 404;
       return {
@@ -4304,7 +4320,7 @@ app.patch('/api/admin/users/:id/block', async ({ headers, params, body, set }) =
   }
 
   try {
-    const user = await User.findById(params.id);
+    const user = await User.findById(params.id).select('+signupConsent');
     if (!user) {
       set.status = 404;
       return {
@@ -4352,7 +4368,7 @@ app.patch('/api/admin/users/:id/unblock', async ({ headers, params, set }) => {
   }
 
   try {
-    const user = await User.findById(params.id);
+    const user = await User.findById(params.id).select('+signupConsent');
     if (!user) {
       set.status = 404;
       return {
@@ -4397,8 +4413,10 @@ app.delete('/api/admin/users/:id', async ({ headers, params, set }) => {
   }
 
   try {
-    const user = await User.findById(params.id);
-    if (!user) {
+    const anonymizedGames = mongoose.isObjectIdOrHexString(params.id)
+      ? await deleteUserAndAnonymizeGames(new mongoose.Types.ObjectId(params.id))
+      : null;
+    if (anonymizedGames === null) {
       set.status = 404;
       return {
         success: false,
@@ -4406,11 +4424,10 @@ app.delete('/api/admin/users/:id', async ({ headers, params, set }) => {
       };
     }
 
-    await User.deleteOne({ _id: params.id });
-
     return {
       success: true,
       message: 'User deleted',
+      anonymizedGames,
       deletedUserId: params.id
     };
   } catch (error: any) {
