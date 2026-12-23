@@ -13,10 +13,11 @@ type MobilePrimaryFeatureButtonProps = {
   to?: string;
   disabled?: boolean;
   featuredBadge?: string;
+  opponentWaiting?: boolean;
   actionLabel?: string;
 };
 
-export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon, onClick, to, disabled, featuredBadge, actionLabel }: MobilePrimaryFeatureButtonProps) {
+export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon, onClick, to, disabled, featuredBadge, opponentWaiting, actionLabel }: MobilePrimaryFeatureButtonProps) {
   const className = `winter-card group flex h-full min-h-[128px] w-full flex-col p-4 text-left text-white motion-safe:transition motion-safe:active:scale-[0.98] ${featuredBadge ? "labs-featured-card" : ""} ${
     disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
   }`;
@@ -32,7 +33,10 @@ export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon
           <HomeIconBadge>{icon}</HomeIconBadge>
           <div className="min-w-0">
             <p className="m-0 p-0 text-left text-xl font-bold leading-tight">{title}</p>
-            <p className="m-0 mt-1.5 text-left text-sm text-white/75">{subtitle}</p>
+            <p aria-live={opponentWaiting !== undefined ? "polite" : undefined}
+              className={`m-0 mt-1.5 text-left text-sm ${opponentWaiting ? "font-semibold text-emerald-200" : "text-white/75"}`}>
+              {subtitle}
+            </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {badges.map((badge) => (
                 <HomeBadge key={badge}>{badge}</HomeBadge>
@@ -50,7 +54,7 @@ export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon
     return <Link to={to} className={className} data-tone={tone}>{content}</Link>;
   }
 
-  return <button type="button" onClick={onClick} disabled={disabled} className={className} data-tone={tone}>{content}</button>;
+  return <button type="button" onClick={onClick} disabled={disabled} className={className} data-tone={tone} data-opponent-waiting={opponentWaiting}>{content}</button>;
 }
 
 export function MobileModeCard({

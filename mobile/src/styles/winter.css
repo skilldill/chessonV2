@@ -50,6 +50,34 @@
 
 .winter-card-dot { background-color: var(--winter-accent); }
 
+.winter-card[data-opponent-waiting="true"] {
+  --winter-accent: #6cf4d4;
+  border-color: #6cf4d4b3;
+  background: linear-gradient(120deg, #123a42, #19294e 57%, #27234e);
+  box-shadow: inset 0 0 28px #5eead420, 0 0 24px #5eead41c;
+}
+
+.winter-card[data-opponent-waiting="true"] .winter-card-dot {
+  box-shadow: 0 0 10px var(--winter-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .winter-card[data-opponent-waiting="true"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 20%, #5eead42e 43%, #c4faff42 50%, #a5b4fc26 57%, transparent 80%);
+    animation: opponent-shimmer 2.8s ease-in-out infinite;
+  }
+}
+
+@keyframes opponent-shimmer {
+  from { transform: translateX(-100%); }
+  85%, to { transform: translateX(100%); }
+}
+
 .app-snow {
   position: fixed;
   inset: 0;

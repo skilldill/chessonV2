@@ -30,7 +30,7 @@ export const HomeScreen = () => <HomeDashboard />;
 export const HomeDashboard = () => {
   const { t } = useTranslation();
   const { createRoom, isCreating } = useCreateRoom();
-  const { quickPlayLabel, openQuickPlay } = useQuickPlayEntry();
+  const { quickPlayLabel, opponentWaiting, openQuickPlay } = useQuickPlayEntry();
   const [isBotModalOpen, setIsBotModalOpen] = useState(false);
   const [isTimeModalOpen, setIsTimeModalOpen] = useState(false);
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>("medium");
@@ -127,7 +127,8 @@ export const HomeDashboard = () => {
             title={t("room.quickPlay")}
             tone="blue"
             icon={<LightningIcon />}
-            features={[t("room.randomOpponent")]}
+            features={[t(opponentWaiting ? "room.opponentWaiting" : "room.randomOpponent")]}
+            opponentWaiting={opponentWaiting}
             badges={[quickPlayLabel]}
             onClick={openQuickPlay}
           />
@@ -245,6 +246,7 @@ function HomeModeCard({
   features,
   badges,
   featuredBadge,
+  opponentWaiting,
   tone,
   onClick,
   to,
@@ -255,6 +257,7 @@ function HomeModeCard({
   features: string[];
   badges: string[];
   featuredBadge?: string;
+  opponentWaiting?: boolean;
   tone: Tone;
   onClick?: () => void;
   to?: string;
@@ -269,9 +272,9 @@ function HomeModeCard({
       ) : null}
       <HomeIconBadge>{icon}</HomeIconBadge>
       <h2 className="mt-7 text-2xl font-bold text-white">{title}</h2>
-      <div className="mt-6 flex flex-col gap-3">
+      <div className="mt-6 flex flex-col gap-3" aria-live={opponentWaiting !== undefined ? "polite" : undefined}>
         {features.map((feature) => (
-          <div key={feature} className="flex items-center gap-3 text-base text-white/75">
+          <div key={feature} className={`flex items-center gap-3 text-base ${opponentWaiting ? "font-semibold text-emerald-200" : "text-white/75"}`}>
             <span className="winter-card-dot h-1.5 w-1.5 shrink-0 rounded-full" aria-hidden="true" />
             <span>{feature}</span>
           </div>
@@ -303,7 +306,7 @@ function HomeModeCard({
   }
 
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={className} data-tone={tone}>
+    <button type="button" onClick={onClick} disabled={disabled} className={className} data-tone={tone} data-opponent-waiting={opponentWaiting}>
       {content}
     </button>
   );

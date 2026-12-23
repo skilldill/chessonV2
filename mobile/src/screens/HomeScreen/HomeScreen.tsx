@@ -14,7 +14,7 @@ const initialRoomTime = getRoomTimeSettingsFromStorage();
 const HomeScreen: React.FC = () => {
   const { t } = useTranslation();
   const { createRoom, isCreating } = useCreateRoom();
-  const { quickPlayLabel, openQuickPlay } = useQuickPlayEntry();
+  const { quickPlayLabel, opponentWaiting, openQuickPlay } = useQuickPlayEntry();
   const [isBotModalOpen, setIsBotModalOpen] = useState(false);
   const [isTimeModalOpen, setIsTimeModalOpen] = useState(false);
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('medium');
@@ -35,7 +35,15 @@ const HomeScreen: React.FC = () => {
           <MobilePrimaryFeatureButton title={t('home.playWithFriend')} subtitle={t('home.createInvite')} badges={[t('home.roomFeature.time')]} tone="purple" icon={<FriendsIcon />} onClick={() => setIsTimeModalOpen(true)} disabled={isCreating} />
           <MobilePrimaryFeatureButton title={t('home.playWithBot')} subtitle={t('home.chooseBot')} badges={[t('home.botFeature.difficulty')]} tone="rose" icon={<BotIcon />} onClick={() => setIsBotModalOpen(true)} disabled={isCreating} />
           <MobilePrimaryFeatureButton title={t('puzzles.puzzles')} subtitle={t('puzzles.findTheBestMove')} badges={[t('puzzles.hints'), t('puzzles.moveHistory')]} tone="green" icon={<PuzzleIcon />} to="/puzzles" />
-          <MobilePrimaryFeatureButton title={t('room.quickPlay')} subtitle={t('room.randomOpponent')} badges={[quickPlayLabel]} tone="blue" icon={<LightningIcon />} onClick={openQuickPlay} />
+          <MobilePrimaryFeatureButton
+            title={t('room.quickPlay')}
+            subtitle={t(opponentWaiting ? 'room.opponentWaiting' : 'room.randomOpponent')}
+            opponentWaiting={opponentWaiting}
+            badges={[quickPlayLabel]}
+            tone="blue"
+            icon={<LightningIcon />}
+            onClick={openQuickPlay}
+          />
           <MobilePrimaryFeatureButton title={t('tournament.createOnline')} subtitle={t('home.tournamentFeature.swiss')} badges={[t('tournament.defaultTitle')]} tone="yellow" icon={<TrophyIcon />} to="/tournaments/new" />
         </div>
         <AppVersionCaption />

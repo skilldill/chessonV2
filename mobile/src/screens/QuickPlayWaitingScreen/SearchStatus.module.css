@@ -1,0 +1,78 @@
+.banner {
+  --accent: #6cf4d4;
+  --glow: #6cf4d426;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid #9395ff55;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse 165px 100px at 36px 50%, var(--glow), transparent),
+    linear-gradient(110deg, #24204b, #151931 70%, #101925);
+}
+
+.banner[data-phase="reconnecting"] {
+  --accent: #ffca76;
+  --glow: #ffca7626;
+}
+
+.orbit {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #10152b;
+  box-shadow: 0 0 18px var(--glow);
+}
+
+.orbit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(from 25deg, #ffffff15 25%, #9486ff 67%, var(--accent) 98%);
+  mask: radial-gradient(closest-side, transparent calc(100% - 3px), black calc(100% - 2px));
+  animation: orbit 1.65s linear infinite;
+}
+
+.orbit img {
+  width: 60%;
+  pointer-events: none;
+}
+
+.banner::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 46%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  filter: drop-shadow(0 -2px 5px var(--accent));
+  animation: sweep 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes orbit {
+  to { transform: rotate(1turn); }
+}
+
+@keyframes sweep {
+  from { transform: translateX(-36%); }
+  to { transform: translateX(154%); }
+}
+
+@media (max-width: 420px) {
+  .banner { gap: 9px; padding: 12px 10px; }
+  .orbit { width: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit::before, .banner::after { animation: none; }
+  .banner::after { width: 100%; }
+}

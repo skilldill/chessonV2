@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useHistory, useLocation } from "react-router-dom";
 import { API_PREFIX } from "../../constants/api";
+import knight from "../../assets/pieces/magicPieces/knight-white.png";
+import styles from "./SearchStatus.module.css";
 import { WarmupPuzzles } from "./WarmupPuzzles";
 import { useTranslation } from "react-i18next";
 
@@ -145,20 +147,22 @@ export function QuickPlayWaitingScreen() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-back-primary px-3 py-4 text-white">
       <div className="flex w-full max-w-[clamp(300px,calc(100dvh-244px),620px)] flex-col gap-4">
-        <header className="flex items-center justify-between gap-2 rounded-2xl border border-indigo-400/30 bg-gradient-to-r from-indigo-500/20 to-cyan-400/5 px-4 py-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span aria-hidden="true" className={`relative flex size-3 shrink-0 ${phase === "reconnecting" ? "text-amber-300" : "text-emerald-300"}`}>
-              <span className="absolute size-full rounded-full bg-current opacity-50 motion-safe:animate-ping" />
-              <span className="relative size-full rounded-full bg-current" />
-            </span>
-            <div>
-              <p role="status" className="text-sm font-semibold sm:text-base">{t("quick." + phase)}</p>
-              <p className="text-xs text-indigo-200">{t("room.quickPlay")} · {timeMinutes} + {incrementSeconds}</p>
-            </div>
+        <header className={`@container ${styles.banner}`} data-phase={phase}>
+          <span className={styles.orbit} aria-hidden="true">
+            <img src={knight} alt="" draggable={false} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p role="status" className="text-sm leading-tight font-bold @[308px]:text-[15px] @[430px]:text-lg">
+              {t("quick." + phase)}{phase === "findingOpponent" && <span aria-hidden="true">…</span>}
+            </p>
+            <p className="mt-1 text-xs text-indigo-200 sm:text-sm">{t("room.quickPlay")} · {timeMinutes} + {incrementSeconds}</p>
           </div>
           <button type="button" aria-label={t("quick.leaveQueue")} onClick={() => history.replace("/main")}
-            className="min-h-11 cursor-pointer rounded-xl border border-white/15 bg-white/5 px-3 text-sm font-medium hover:bg-white/15">
-            {t("common.cancel")}
+            className="grid min-h-11 min-w-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-white/15 bg-white/5 text-sm font-medium hover:bg-white/15 @[308px]:px-3">
+            <span className="hidden @[308px]:inline">{t("common.cancel")}</span>
+            <svg aria-hidden="true" className="size-5 @[308px]:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M6 6l12 12M6 18 18 6" />
+            </svg>
           </button>
         </header>
         <div className="grid min-h-[calc(min(100vw-24px,620px,max(230px,100dvh-244px))+96px)] items-center">
