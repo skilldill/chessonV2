@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useHistory, useLocation } from "react-router-dom";
 import { API_PREFIX } from "../../constants/api";
+import { WarmupPuzzles } from "./WarmupPuzzles";
 import { useTranslation } from "react-i18next";
 
 const QUICK_PLAY_GUEST_ID_KEY = "quickPlayGuestId";
@@ -18,9 +19,6 @@ type RandomMatchResponse = {
   success: boolean;
   status?: "idle" | "waiting" | "matched";
   roomId?: string;
-  totalPlayersInRandomQueue?: number;
-  queueCountForTimeControl?: number;
-  error?: string;
 };
 
 function useTimeControlFromQuery() {
@@ -38,10 +36,7 @@ function useTimeControlFromQuery() {
 function getOrCreateQuickPlayGuestId() {
   const existingGuestId = localStorage.getItem(QUICK_PLAY_GUEST_ID_KEY);
   if (existingGuestId) return existingGuestId;
-  const generatedGuestId =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().replace(/-/g, "")
-      : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  const generatedGuestId = randomId();
   localStorage.setItem(QUICK_PLAY_GUEST_ID_KEY, generatedGuestId);
   return generatedGuestId;
 }
@@ -63,173 +58,115 @@ function getOrCreateQuickPlayGuestNickname(guestId: string) {
   return nickname;
 }
 
-const QuickPlayWaitingScreen: React.FC = () => {
+function randomId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export function QuickPlayWaitingScreen() {
   const { t } = useTranslation();
   const history = useHistory();
   const { timeMinutes, incrementSeconds } = useTimeControlFromQuery();
-  const guestIdRef = useRef<string>(getOrCreateQuickPlayGuestId());
-  const guestNicknameRef = useRef<string>(getOrCreateQuickPlayGuestNickname(guestIdRef.current));
-  const [isJoining, setIsJoining] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [playersInRandomQueue, setPlayersInRandomQueue] = useState(0);
-  const [playersInCurrentTimeControl, setPlayersInCurrentTimeControl] = useState(0);
-  const cancelSearchRef = useRef<() => Promise<void>>(async () => {});
-  const pendingLeaveRef = useRef(Promise.resolve());
-
-  const joinQueue = async () => {
-    const response = await fetch(`${API_PREFIX}/random-match/join`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ timeMinutes, incrementSeconds, guestId: guestIdRef.current }),
-    });
-    return response.json() as Promise<RandomMatchResponse>;
-  };
-
-  const fetchStatus = async () => {
-    const response = await fetch(
-      `${API_PREFIX}/random-match/status?timeMinutes=${timeMinutes}&incrementSeconds=${incrementSeconds}&guestId=${guestIdRef.current}`,
-      { credentials: "include" }
-    );
-    return response.json() as Promise<RandomMatchResponse>;
-  };
-
-  const leaveQueue = async () => {
-    try {
-      await fetch(`${API_PREFIX}/random-match/leave?guestId=${guestIdRef.current}`, {
-        method: "DELETE",
-        credentials: "include",
-        keepalive: true,
-      });
-    } catch (leaveError) {
-      console.error("Failed to leave random queue:", leaveError);
-    }
-  };
+  const [phase, setPhase] = useState<"joiningQueue" | "findingOpponent" | "reconnecting">("joiningQueue");
+  const [showPuzzles, setShowPuzzles] = useState(false);
 
   useEffect(() => {
+    const guestId = getOrCreateQuickPlayGuestId();
+    const key = "quickPlayAttempt";
+    const attemptId = sessionStorage.getItem(key) || randomId();
+    sessionStorage.setItem(key, attemptId);
+    const connectionId = randomId();
+    const query = new URLSearchParams({ guestId, connectionId, timeMinutes: String(timeMinutes), incrementSeconds: String(incrementSeconds) });
+    const base = API_PREFIX + "/random-match";
     let active = true;
     let matched = false;
-    let pollTimeoutId: number | undefined;
-    let joinRequest: Promise<RandomMatchResponse> | undefined;
+    let timer: number | undefined;
+    let joinRequest: Promise<Response> | undefined;
 
-    const cancelSearch = () => {
-      if (!active) return pendingLeaveRef.current;
-      active = false;
-      window.clearTimeout(pollTimeoutId);
-      if (joinRequest && !matched) {
-        pendingLeaveRef.current = joinRequest.catch(() => undefined).then(leaveQueue);
-      }
-      return pendingLeaveRef.current;
-    };
-    cancelSearchRef.current = cancelSearch;
+    function leave() {
+      if (!joinRequest || matched) return;
+      void fetch(base + "/leave?" + query, {
+        method: "DELETE", credentials: "include", keepalive: true,
+      }).catch(() => undefined);
+    }
 
-    const handleServerResponse = (data: RandomMatchResponse) => {
-      if (typeof data.totalPlayersInRandomQueue === "number") {
-        setPlayersInRandomQueue(data.totalPlayersInRandomQueue);
-      }
-      if (typeof data.queueCountForTimeControl === "number") {
-        setPlayersInCurrentTimeControl(data.queueCountForTimeControl);
-      }
-      if (data.success && data.status === "matched" && data.roomId) {
-        localStorage.setItem(
-          QUICK_PLAY_PROFILE_KEY,
-          JSON.stringify({ playerName: guestNicknameRef.current, avatar: "0" })
-        );
-        localStorage.removeItem("gameData");
-        localStorage.setItem(QUICK_PLAY_ROOM_ID_KEY, data.roomId);
-        matched = true;
-        history.replace(`/game/${data.roomId}`);
-        return false;
-      }
-
-      if (!data.success || data.status !== "waiting") {
-        setError(data.error || t("quick.failedJoinQueue"));
-        return false;
-      }
-      return true;
-    };
-
-    const pollStatus = async () => {
+    async function poll(join: boolean) {
+      if (!active || matched) return;
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 8000);
       try {
-        const statusData = await fetchStatus();
-        if (!active || !handleServerResponse(statusData)) return;
-      } catch (pollError) {
-        console.error("Random queue poll failed:", pollError);
-      }
-      if (active) pollTimeoutId = window.setTimeout(pollStatus, 1000);
-    };
-
-    const startMatching = async () => {
-      await pendingLeaveRef.current;
-      if (!active) return;
-
-      try {
-        setIsJoining(true);
-        setError(null);
-        joinRequest = joinQueue();
-        const joinData = await joinRequest;
-        if (active && handleServerResponse(joinData)) {
-          pollTimeoutId = window.setTimeout(pollStatus, 1000);
+        const options = { credentials: "include", signal: controller.signal } as const;
+        let response: Response;
+        if (join) {
+          joinRequest = fetch(base + "/join", {
+            ...options, method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ guestId, connectionId, attemptId, timeMinutes, incrementSeconds }),
+          });
+          response = await joinRequest;
+        } else {
+          response = await fetch(base + "/status?" + query, options);
         }
-      } catch (joinError) {
-        console.error("Failed to join random queue:", joinError);
-        if (active) setError(t("quick.failedConnectQueue"));
+        const data: RandomMatchResponse = await response.json();
+        if (!active) return;
+        if (!response.ok || !data.success) throw new Error("Queue unavailable");
+        if (data.status === "matched" && data.roomId) {
+          const playerName = getOrCreateQuickPlayGuestNickname(guestId);
+          localStorage.setItem(QUICK_PLAY_PROFILE_KEY, JSON.stringify({ playerName, avatar: "0" }));
+          localStorage.removeItem("gameData");
+          localStorage.setItem(QUICK_PLAY_ROOM_ID_KEY, data.roomId);
+          matched = true;
+          history.replace("/game/" + data.roomId);
+          return;
+        }
+        const waiting = data.status === "waiting";
+        setPhase(waiting ? "findingOpponent" : "reconnecting");
+        if (waiting) setShowPuzzles(true);
+        timer = window.setTimeout(() => poll(!waiting), waiting ? 1500 : 500);
+      } catch {
+        if (!active) return;
+        setPhase("reconnecting");
+        timer = window.setTimeout(() => poll(true), 3000);
       } finally {
-        if (active) setIsJoining(false);
+        window.clearTimeout(timeout);
       }
-    };
+    }
 
-    void startMatching();
-
+    // Defer the first join until after React's development-only effect replay.
+    timer = window.setTimeout(() => poll(true), 0);
+    window.addEventListener("pagehide", leave);
     return () => {
-      void cancelSearch();
+      active = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", leave);
+      if (joinRequest && sessionStorage.getItem(key) === attemptId) sessionStorage.removeItem(key);
+      if (joinRequest && !matched) void joinRequest.then(leave, leave);
     };
-  }, [history, incrementSeconds, t, timeMinutes]);
-
-  const leave = async () => {
-    await cancelSearchRef.current();
-    window.location.href = "/main";
-  }
+  }, [history, timeMinutes, incrementSeconds]);
 
   return (
-    <div className="w-full min-h-full flex justify-center items-center py-4" style={{ height: window.innerHeight }}>
-      <div className="max-w-[432px] w-full flex flex-col items-center gap-6 px-4">
-        <div className="flex items-center gap-2">
-          <h2 className="text-white text-2xl font-semibold text-center">{t("quick.findingOpponent")}</h2>
-          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-amber-400/90 text-amber-950">
-            Beta
-          </span>
-        </div>
-
-        <div className="w-full rounded-xl border border-white/10 bg-white/5 px-6 py-5 text-white/90 text-center">
-          <p className="text-lg font-semibold">{t("quick.timeControl", { timeMinutes, incrementSeconds })}</p>
-          <p className="mt-2 text-sm text-white/70">{t("quick.playersMatchmaking", { count: playersInRandomQueue })}</p>
-          <p className="mt-1 text-sm text-white/70">{t("quick.inThisQueue", { count: playersInCurrentTimeControl })}</p>
-        </div>
-
-        {error ? (
-          <div className="w-full rounded-xl border border-red-500/50 bg-red-500/15 px-4 py-3 text-red-200 text-sm text-center">
-            {error}
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-back-primary px-3 py-4 text-white">
+      <div className="flex w-full max-w-[clamp(300px,calc(100dvh-244px),620px)] flex-col gap-4">
+        <header className="flex items-center justify-between gap-2 rounded-2xl border border-indigo-400/30 bg-gradient-to-r from-indigo-500/20 to-cyan-400/5 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span aria-hidden="true" className={`relative flex size-3 shrink-0 ${phase === "reconnecting" ? "text-amber-300" : "text-emerald-300"}`}>
+              <span className="absolute size-full rounded-full bg-current opacity-50 motion-safe:animate-ping" />
+              <span className="relative size-full rounded-full bg-current" />
+            </span>
+            <div>
+              <p role="status" className="text-sm font-semibold sm:text-base">{t("quick." + phase)}</p>
+              <p className="text-xs text-indigo-200">{t("room.quickPlay")} · {timeMinutes} + {incrementSeconds}</p>
+            </div>
           </div>
-        ) : (
-          <div className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white/80 text-sm text-center">
-            {isJoining ? t("quick.joiningQueue") : t("quick.waitingOpponent")}
-          </div>
-        )}
-
-        <div className="flex flex-col gap-3 w-full">
-          <button
-            type="button"
-            onClick={leave}
-            color="danger"
-            className="flex-1 rounded-lg text-sm font-semibold bg-white/5 text-white/80 cursor-pointer transition-all duration-200 active:scale-[0.98] focus:outline-none border border-white/10 touch-manipulation min-h-[44px]"
-          >
-            {t("quick.leaveQueue")}
+          <button type="button" aria-label={t("quick.leaveQueue")} onClick={() => history.replace("/main")}
+            className="min-h-11 cursor-pointer rounded-xl border border-white/15 bg-white/5 px-3 text-sm font-medium hover:bg-white/15">
+            {t("common.cancel")}
           </button>
+        </header>
+        <div className="grid min-h-[calc(min(100vw-24px,620px,max(230px,100dvh-244px))+96px)] items-center">
+          {showPuzzles && <WarmupPuzzles />}
         </div>
       </div>
-    </div>
+    </main>
   );
-};
+}
 
 export default QuickPlayWaitingScreen;

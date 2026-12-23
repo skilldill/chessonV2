@@ -6,6 +6,7 @@ import { TournamentsSection } from './TournamentsSection';
 
 type OverviewStats = {
   totalGames: number;
+  quickPlayAttempts: number;
   gamesWithResult: number;
   gamesWithoutResult: number;
   totalRegisteredUsers: number;
@@ -416,6 +417,11 @@ function App() {
           <article className="stat-card">
             <p>Total puzzles</p>
             <h2>{puzzlesPagination?.total ?? '-'}</h2>
+          </article>
+          <article className="stat-card">
+            <p>Quick play searches</p>
+            <h2>{overview?.quickPlayAttempts ?? '-'}</h2>
+            <small>All attempts, including cancelled searches</small>
           </article>
         </section>
 

@@ -13,8 +13,11 @@ type PuzzleMessage = "incorrect" | "solved" | null;
 const WRONG_MOVE_RESET_MS = 1500;
 const SYSTEM_MOVE_DELAY_MS = 1000;
 
-export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzleId: string, unavailable?: boolean) => void } = {}) {
-  const { onInvalidPuzzle } = options;
+export function usePuzzle(puzzleId: string, options: { randomExclude?: string; onInvalidPuzzle?: (puzzleId: string, unavailable?: boolean) => void } = {}) {
+  const { onInvalidPuzzle, randomExclude } = options;
+  const path = randomExclude === undefined
+    ? puzzleId
+    : "random?" + new URLSearchParams({ status: "draft,published", exclude: randomExclude });
   const { t } = useTranslation();
   const [status, setStatus] = useState<PuzzleStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +70,7 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
     setHintArrow(null);
 
     try {
-      const response = await fetch(`${API_PREFIX}/puzzles/${puzzleId}`, { signal });
+      const response = await fetch(`${API_PREFIX}/puzzles/${path}`, { signal });
       const data = await response.json();
 
       if (signal?.aborted) return;
@@ -99,7 +102,7 @@ export function usePuzzle(puzzleId: string, options: { onInvalidPuzzle?: (puzzle
       setStatus("error");
       setError(loadError instanceof Error ? loadError.message : t("puzzles.loadError"));
     }
-  }, [clearResetTimeout, clearSystemMoveTimeout, onInvalidPuzzle, puzzleId, t]);
+  }, [clearResetTimeout, clearSystemMoveTimeout, onInvalidPuzzle, path, puzzleId, t]);
 
   useEffect(() => {
     const controller = new AbortController();

@@ -67,7 +67,7 @@ const ALL_IMAGES = [
 function AppRoutes() {
   useRestoreGame();
   const location = useLocation();
-  const hideAppTopBar = location.pathname.startsWith("/game/") || location.pathname.startsWith("/puzzles/");
+  const hideAppTopBar = location.pathname === "/quick-play" || location.pathname.startsWith("/game/") || location.pathname.startsWith("/puzzles/");
 
   return (
     <>

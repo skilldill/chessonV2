@@ -39,7 +39,7 @@ it('queues a single production initialization and disables automatic hits for SP
     const calls = (context.ym as unknown as { a: unknown[][] }).a
     expect(calls).toHaveLength(1)
     expect(Array.from(calls[0]).slice(0, 2)).toEqual([METRIKA_COUNTER, 'init'])
-    expect(calls[0][2]).toMatchObject({ defer: true, webvisor: true, clickmap: true, trackLinks: true, accurateTrackBounce: true })
+    expect(calls[0][2]).toMatchObject({ defer: true, webvisor: false, clickmap: true, trackLinks: true, accurateTrackBounce: true })
   }
   expect(html).toContain('<noscript>')
   expect(html).toContain('https://mc.yandex.ru/watch/113658367')
