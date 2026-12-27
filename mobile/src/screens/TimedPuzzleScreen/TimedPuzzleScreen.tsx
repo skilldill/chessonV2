@@ -105,6 +105,7 @@ function Round({ batch, seconds, increment, theme, retry }: SessionProps & { bat
   const [startsAt] = useState(() => performance.now() + preparationMs);
   const [countdown, setCountdown] = useState(preparationMs / 1000);
   const [remaining, setRemaining] = useState(seconds);
+  const [phase, setPhase] = useState<"playing" | "overtime" | "result">("playing");
   const [solved, setSolved] = useState(0);
   const [positionIndex, setPositionIndex] = useState(0);
   const endsAt = startsAt + seconds * 1000 + solved * (increment * 1000 + feedbackMs);
@@ -130,11 +131,13 @@ function Round({ batch, seconds, increment, theme, retry }: SessionProps & { bat
   const finish = useCallback(() => {
     if (finished.current) return;
     finished.current = true;
-    setRemaining(0);
+    // Save at the deadline, even if the player stays to finish the current puzzle.
+    setPhase(answers.current.length === batch.puzzles.length ? "result" : "overtime");
     save();
-  }, [save]);
+  }, [batch.puzzles.length, save]);
 
   useEffect(() => {
+    if (phase !== "playing") return;
     // Keep the solved board and freeze the clock until the feedback ends.
     if (positionIndex < solved) {
       const resumeAt = startsAt + answers.current[solved - 1].elapsedMs + feedbackMs;
@@ -163,7 +166,7 @@ function Round({ batch, seconds, increment, theme, retry }: SessionProps & { bat
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [startsAt, endsAt, solved, positionIndex, batch.puzzles.length, finish]);
+  }, [phase, startsAt, endsAt, solved, positionIndex, batch.puzzles.length, finish]);
 
   const onSolve = useCallback((id: string, history: MoveData[], clean: boolean) => {
     const now = performance.now();
@@ -177,7 +180,7 @@ function Round({ batch, seconds, increment, theme, retry }: SessionProps & { bat
 
   const timeControl = t("profile.seconds", { count: seconds }) + (increment ? " + " + t("profile.seconds", { count: increment }) : "");
 
-  if (!remaining) return (
+  if (phase === "result") return (
     <section className="winter-card timed-result" data-tone="blue" aria-live="polite">
       <h1 className="text-xl font-semibold">{t(solved === batch.puzzles.length ? "timed.complete" : "timed.expired")}</h1>
       <p className="mt-6 text-sky-100">{t("profile.completed")} · {timeControl}</p>
@@ -196,7 +199,7 @@ function Round({ batch, seconds, increment, theme, retry }: SessionProps & { bat
   );
 
   const position = batch.puzzles[positionIndex];
-  const preparing = countdown > 0;
+  const preparing = phase === "playing" && countdown > 0;
   return <>
     <div className="timed-game" inert={preparing}>
       <div className="timed-header">
@@ -204,12 +207,22 @@ function Round({ batch, seconds, increment, theme, retry }: SessionProps & { bat
           <BackLink />
           <p className="text-lg font-semibold tabular-nums">
             {t("profile.completed")} <span className="text-emerald-300">{solved}</span>
-            {increment > 0 && solved > 0 && <span key={solved} className="timed-bonus ml-2 inline-block text-sm text-emerald-300">
+            {phase === "playing" && increment > 0 && solved > 0 && <span key={solved} className="timed-bonus ml-2 inline-block text-sm text-emerald-300">
               +{t("profile.seconds", { count: increment })}
             </span>}
           </p>
         </div>
-        <ChessTimer timeLineBottom seconds={remaining} initSeconds={Math.max(seconds, remaining)} />
+        <div className="timed-clock">
+          {phase === "overtime" ? (
+            <div className="flex h-[68px] w-[128px] flex-col justify-between text-center text-sm font-semibold">
+              <p role="status" className="text-amber-300">{t("timed.expired")}</p>
+              <button type="button" className="min-h-11 cursor-pointer rounded-xl bg-indigo-600 text-white hover:bg-indigo-500"
+                onClick={() => setPhase("result")}>{t("timed.viewResult")}</button>
+            </div>
+          ) : (
+            <ChessTimer timeLineBottom seconds={remaining} initSeconds={Math.max(seconds, remaining)} />
+          )}
+        </div>
       </div>
       <div ref={board} className="timed-board">
         {size > 0 && <TimedBoard key={position.id} position={position} size={size} theme={theme} locked={preparing} onSolve={onSolve} />}
