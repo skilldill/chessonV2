@@ -21,3 +21,5 @@ export interface PuzzleListItem {
 export interface Puzzle extends Omit<PuzzleListItem, "solutionLength"> {
   solution: MoveData[];
 }
+
+export type PlayablePuzzle = Pick<Puzzle, "id" | "initialFEN" | "sideToMove" | "solution" | "difficulty">;

@@ -3,6 +3,7 @@ import type { MoveData } from "../types";
 import type { PuzzleDifficulty, PuzzleListItem } from "../types/puzzle";
 import { getRecentPuzzleIds } from "./recentPuzzles";
 
+export const timedDurations = [10, 20, 30] as const;
 export const modes = ["all", "progressive", "easy", "medium", "hard"] as const;
 export type PuzzleMode = typeof modes[number];
 export type PuzzleSeries = { mode: PuzzleMode; solved: number; remaining: string[] };
@@ -29,6 +30,15 @@ export function recordResult(clean: boolean) {
 
 const pending = new Set<Promise<void>>();
 
+export function trackCompletion(task: Promise<void>) {
+  pending.add(task);
+  void task.finally(() => pending.delete(task));
+}
+
+export function playerMoves(history: MoveData[]) {
+  return history.filter((_, index) => index % 2 === 0).map(({ from, to }) => [...from, ...to]);
+}
+
 export async function waitForCompletions() {
   if (!pending.size) return;
   // A slow background save must not hold the entire profile open indefinitely.
@@ -45,7 +55,7 @@ export async function waitForCompletions() {
 
 export function reportPuzzleCompletion(puzzleId: string, history: MoveData[], clean: boolean) {
   const attemptId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
-  const moves = history.filter((_, index) => index % 2 === 0).map(({ from, to }) => [...from, ...to]);
+  const moves = playerMoves(history);
   const task = fetch(`${API_PREFIX}/puzzles/${puzzleId}/complete`, {
     method: "POST",
     credentials: "include",
@@ -56,8 +66,7 @@ export function reportPuzzleCompletion(puzzleId: string, history: MoveData[], cl
     if (data.success && !data.personal) recordResult(clean);
   }).catch(() => undefined);
 
-  pending.add(task);
-  void task.finally(() => pending.delete(task));
+  trackCompletion(task);
 }
 
 export async function loadResults(signal: AbortSignal): Promise<boolean[]> {

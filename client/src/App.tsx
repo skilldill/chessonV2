@@ -41,6 +41,7 @@ import { GameAnalysisScreen } from "./screens/GameAnalysisScreen/GameAnalysisScr
 import { AppTopBar } from "./components/AppTopBar/AppTopBar";
 import { Snowfall } from "./components/Snowfall/Snowfall";
 import { PuzzleListScreen } from "./screens/PuzzleListScreen/PuzzleListScreen";
+import { TimedPuzzleScreen } from "./screens/TimedPuzzleScreen/TimedPuzzleScreen";
 import { PuzzleScreen } from "./screens/PuzzleScreen/PuzzleScreen";
 import "./styles/winter.css";
 
@@ -82,6 +83,7 @@ function AppRoutes() {
         <Route path="/game/:roomId" component={AppScreen} />
         <Route exact path="/analyze/:gameId" component={GameAnalysisScreen} />
         <Route exact path="/puzzles" component={PuzzleListScreen} />
+        <Route exact path="/puzzles/timed/:seconds" component={TimedPuzzleScreen} />
         <Route exact path="/puzzles/:puzzleId" component={PuzzleScreen} />
         <Route
           exact

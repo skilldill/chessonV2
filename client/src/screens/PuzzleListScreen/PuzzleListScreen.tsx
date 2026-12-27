@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useHistory } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { PuzzleAccuracy } from "../../components/PuzzleAccuracy";
-import { modes, nextPuzzle, loadResults, type PuzzleMode } from "../../utils/puzzleTraining";
+import { modes, timedDurations, nextPuzzle, loadResults, type PuzzleMode } from "../../utils/puzzleTraining";
 
 const tones = { all: "purple", easy: "green", medium: "yellow", hard: "rose", progressive: "blue" };
 
@@ -67,6 +67,27 @@ export function PuzzleListScreen() {
           <section aria-busy={pending !== null}>
             <h2 className="mb-3 text-xl font-semibold sm:mb-4">{t("puzzles.chooseMode")}</h2>
             <div className="grid gap-2 sm:gap-3">
+              <div className="winter-card px-4 py-4 sm:px-5" data-tone="blue">
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <span className="winter-card-icon grid size-10 shrink-0 place-items-center rounded-xl sm:size-12">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" className="size-6">
+                      <circle cx="12" cy="14" r="8" /><path d="M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4" />
+                    </svg>
+                  </span>
+                  <h3 className="font-semibold sm:text-lg">{t("timed.title")}</h3>
+                </div>
+                <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
+                  {timedDurations.map(seconds => (
+                    <button key={seconds} type="button" disabled={pending !== null}
+                      aria-label={t("timed.start", { count: seconds })}
+                      onClick={() => history.push("/puzzles/timed/" + seconds)}
+                      className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-sky-200/20 bg-sky-200/10 font-semibold text-sky-50 transition hover:bg-sky-200/20 active:scale-95">
+                      {t("profile.seconds", { count: seconds })}
+                      <svg aria-hidden="true" className="size-3 text-sky-200" viewBox="0 0 12 12" fill="currentColor"><path d="M2 1L11 6 2 11Z" /></svg>
+                    </button>
+                  ))}
+                </div>
+              </div>
               {modes.map(mode => (
                 <button type="button" key={mode} data-tone={tones[mode]} disabled={pending !== null}
                   onClick={() => void start(mode)}

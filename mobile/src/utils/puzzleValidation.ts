@@ -1,6 +1,6 @@
 import { FENtoGameState, JSChessEngine, stateToFEN, type Cell, type FigureColor } from "react-chessboard-ui";
 import type { MoveData } from "../types";
-import type { Puzzle } from "../types/puzzle";
+import type { PlayablePuzzle } from "../types/puzzle";
 
 type BoardPiece = {
   color: "white" | "black";
@@ -27,7 +27,7 @@ const fenToPiece: Record<string, BoardPiece["type"]> = {
   k: "king",
 };
 
-export function isPuzzlePlayable(puzzle: Puzzle): boolean {
+export function isPuzzlePlayable(puzzle: PlayablePuzzle): boolean {
   if (!puzzle.initialFEN || !Array.isArray(puzzle.solution) || puzzle.solution.length === 0) {
     return false;
   }
@@ -58,7 +58,7 @@ export function isPuzzlePlayable(puzzle: Puzzle): boolean {
   return true;
 }
 
-function isPuzzlePlayableByChessboardEngine(puzzle: Puzzle): boolean {
+function isPuzzlePlayableByChessboardEngine(puzzle: PlayablePuzzle): boolean {
   let currentFen = puzzle.initialFEN;
 
   try {

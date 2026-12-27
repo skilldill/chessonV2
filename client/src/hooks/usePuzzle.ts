@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { JSChessEngine } from "react-chessboard-ui";
 import { API_PREFIX } from "../constants/api";
 import type { ChessColor, MoveData } from "../types";
-import type { Puzzle } from "../types/puzzle";
+import type { Puzzle, PlayablePuzzle } from "../types/puzzle";
 import { reportPuzzleCompletion } from "../utils/puzzleTraining";
 import { isPuzzlePlayable } from "../utils/puzzleValidation";
 
@@ -13,17 +13,24 @@ type PuzzleMessage = "incorrect" | "solved" | null;
 const WRONG_MOVE_RESET_MS = 1500;
 const SYSTEM_MOVE_DELAY_MS = 1000;
 
-export function usePuzzle(puzzleId: string, options: { randomExclude?: string; onInvalidPuzzle?: (puzzleId: string, unavailable?: boolean) => void } = {}) {
-  const { onInvalidPuzzle, randomExclude } = options;
+type PuzzleOptions = {
+  randomExclude?: string;
+  onInvalidPuzzle?: (puzzleId: string, unavailable?: boolean) => void;
+  timed?: { position: PlayablePuzzle; onSolve: (history: MoveData[], clean: boolean) => void };
+};
+
+export function usePuzzle(puzzleId: string, options: PuzzleOptions = {}) {
+  const { onInvalidPuzzle, randomExclude, timed } = options;
+  const prefetched = timed?.position;
   const path = randomExclude === undefined
     ? puzzleId
     : "random?" + new URLSearchParams({ status: "draft,published", exclude: randomExclude });
   const { t } = useTranslation();
-  const [status, setStatus] = useState<PuzzleStatus>("idle");
+  const [status, setStatus] = useState<PuzzleStatus>(prefetched ? "ready" : "idle");
   const [error, setError] = useState<string | null>(null);
-  const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
-  const [boardFen, setBoardFen] = useState("");
-  const [stableFen, setStableFen] = useState("");
+  const [puzzle, setPuzzle] = useState<PlayablePuzzle | null>(prefetched ?? null);
+  const [boardFen, setBoardFen] = useState(prefetched?.initialFEN ?? "");
+  const [stableFen, setStableFen] = useState(prefetched?.initialFEN ?? "");
   const [currentIndex, setCurrentIndex] = useState(0);
   const [movesHistory, setMovesHistory] = useState<MoveData[]>([]);
   const [externalChangeMove, setExternalChangeMove] = useState<{ move: MoveData; withTransition: boolean } | undefined>();
@@ -58,7 +65,7 @@ export function usePuzzle(puzzleId: string, options: { randomExclude?: string; o
   }, []);
 
   const loadPuzzle = useCallback(async (signal?: AbortSignal) => {
-    if (!puzzleId) return;
+    if (!puzzleId || prefetched) return;
 
     clearResetTimeout();
     clearSystemMoveTimeout();
@@ -102,7 +109,7 @@ export function usePuzzle(puzzleId: string, options: { randomExclude?: string; o
       setStatus("error");
       setError(loadError instanceof Error ? loadError.message : t("puzzles.loadError"));
     }
-  }, [clearResetTimeout, clearSystemMoveTimeout, onInvalidPuzzle, path, puzzleId, t]);
+  }, [clearResetTimeout, clearSystemMoveTimeout, onInvalidPuzzle, path, prefetched, puzzleId, t]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -139,7 +146,7 @@ export function usePuzzle(puzzleId: string, options: { randomExclude?: string; o
         setMessage(null);
         setIsLocked(false);
         setHintArrow(null);
-      }, WRONG_MOVE_RESET_MS);
+      }, timed ? 300 : WRONG_MOVE_RESET_MS);
       return;
     }
 
@@ -156,7 +163,8 @@ export function usePuzzle(puzzleId: string, options: { randomExclude?: string; o
       setIsLocked(true);
       if (!completionReportedRef.current) {
         completionReportedRef.current = true;
-        reportPuzzleCompletion(puzzle.id, nextHistory, cleanAttempt.current);
+        if (timed) timed.onSolve(nextHistory, cleanAttempt.current);
+        else reportPuzzleCompletion(puzzle.id, nextHistory, cleanAttempt.current);
       }
       return;
     }
@@ -179,7 +187,7 @@ export function usePuzzle(puzzleId: string, options: { randomExclude?: string; o
       });
       setIsLocked(false);
       systemMoveTimeoutRef.current = null;
-    }, SYSTEM_MOVE_DELAY_MS);
+    }, timed ? 160 : SYSTEM_MOVE_DELAY_MS);
   }, [
     clearResetTimeout,
     clearSystemMoveTimeout,
@@ -190,6 +198,7 @@ export function usePuzzle(puzzleId: string, options: { randomExclude?: string; o
     playerColor,
     puzzle,
     stableFen,
+    timed,
   ]);
 
   const resetPuzzle = useCallback(() => {
@@ -211,7 +220,7 @@ export function usePuzzle(puzzleId: string, options: { randomExclude?: string; o
   }, [clearResetTimeout, clearSystemMoveTimeout, puzzle]);
 
   const requestHint = useCallback(() => {
-    if (!expectedMove || isLocked || isSolved) {
+    if (timed || !expectedMove || isLocked || isSolved) {
       return;
     }
 
@@ -220,7 +229,7 @@ export function usePuzzle(puzzleId: string, options: { randomExclude?: string; o
       from: expectedMove.from,
       to: expectedMove.to,
     });
-  }, [expectedMove, isLocked, isSolved]);
+  }, [expectedMove, isLocked, isSolved, timed]);
 
   return {
     status,

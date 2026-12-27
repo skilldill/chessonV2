@@ -26,6 +26,7 @@ import { getDailyPlayerCounts, getWeeklyPlayerRetention } from './utils/adminPla
 import { DAY, gameFinish, gameStats, gameTimeControl, localDays, puzzleStats } from './utils/profileStats';
 import { getDailyPuzzleCounts } from './utils/adminPuzzleStats';
 import { registerPuzzleDeletion } from './utils/adminPuzzleDeletion';
+import { registerTimedPuzzles } from './utils/timedPuzzles';
 import { hashPassword, comparePassword } from './utils/password';
 import { recordSignupConsent } from './utils/signupConsent';
 import { deleteUserAndAnonymizeGames, saveFinishedGame } from './utils/gamePrivacy';
@@ -2991,13 +2992,14 @@ app.get('/api/auth/profile-stats', async ({ headers, query, set }) => {
   const filter = ownedGames(new mongoose.Types.ObjectId(user.userId));
   // Include the boundary in every time zone, then trim by the player's calendar day.
   const since = new Date(Date.parse(days.start) - DAY);
-  const [total, games, solutions] = await Promise.all([
+  const [total, games, solutions, account] = await Promise.all([
     Game.countDocuments(filter),
     Game.find({ ...filter, endedAt: { $gte: since } })
       .sort({ endedAt: 1, _id: 1 })
       .select('roomId whitePlayer.userId result startedAt endedAt timer vsBot gameMode').lean(),
     PuzzleCompletion.find(personalSolutions(user.userId))
       .select('solvedAt clean difficulty').sort({ solvedAt: 1, _id: 1 }).lean(),
+    User.findById(user.userId).select('timedRecords').lean(),
   ]);
   const reports = await GameAnalysis.find({ gameId: { $in: games.map(game => game.roomId) }, status: 'done' })
     .select('gameId result.counters.white.accuracy result.counters.black.accuracy').lean();
@@ -3009,9 +3011,12 @@ app.get('/api/auth/profile-stats', async ({ headers, query, set }) => {
   return {
     success: true, today: days.today, total,
     games: gameStats(games, user.userId, days, analyzed),
-    puzzles: puzzleStats(solutions.map(row => ({
-      solvedAt: row.solvedAt, clean: row.clean!, difficulty: row.difficulty!,
-    })), days),
+    puzzles: {
+      ...puzzleStats(solutions.map(row => ({
+        solvedAt: row.solvedAt, clean: row.clean!, difficulty: row.difficulty!,
+      })), days),
+      timedRecords: account?.timedRecords ?? {},
+    },
   };
 }, { query: t.Object({ zone: t.Optional(t.String({ maxLength: 80 })) }) });
 
@@ -4967,6 +4972,8 @@ app.get('/api/rooms/:roomId', async ({ params }) => {
     gameState: room.gameState
   };
 });
+
+registerTimedPuzzles(app, getAuthenticatedUserFromHeaders);
 
 app.get('/api/puzzles', async ({ query }) => {
   try {
