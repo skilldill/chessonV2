@@ -672,3 +672,53 @@ tbody td {
     gap: 6px;
   }
 }
+
+.btn.danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.36);
+}
+
+.delete-puzzles {
+  width: min(440px, 92vw);
+  border: 1px solid rgba(230, 237, 247, 0.18);
+  border-radius: 16px;
+  padding: 24px;
+  background: #101927;
+  color: #e6edf7;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.delete-puzzles::backdrop {
+  background: rgba(3, 7, 14, 0.76);
+}
+
+.delete-puzzles h3 {
+  margin: 0;
+}
+
+.delete-puzzles a {
+  display: inline-block;
+  margin-top: 12px;
+}
+
+.delete-puzzles label {
+  display: block;
+  margin-top: 20px;
+}
+
+.delete-puzzles input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  border: 1px solid #53667c;
+  border-radius: 8px;
+  padding: 10px;
+  color: inherit;
+  background: #090f19;
+  font: inherit;
+}
+
+.delete-puzzles .actions {
+  margin-top: 24px;
+  justify-content: flex-end;
+}

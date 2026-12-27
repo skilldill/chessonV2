@@ -25,6 +25,7 @@ import { getDailyGameCounts, isStatsPeriod } from './utils/adminGameStats';
 import { getDailyPlayerCounts, getWeeklyPlayerRetention } from './utils/adminPlayerRetention';
 import { DAY, gameFinish, gameStats, gameTimeControl, localDays, puzzleStats } from './utils/profileStats';
 import { getDailyPuzzleCounts } from './utils/adminPuzzleStats';
+import { registerPuzzleDeletion } from './utils/adminPuzzleDeletion';
 import { hashPassword, comparePassword } from './utils/password';
 import { recordSignupConsent } from './utils/signupConsent';
 import { deleteUserAndAnonymizeGames, saveFinishedGame } from './utils/gamePrivacy';
@@ -3671,6 +3672,8 @@ app.get('/api/admin/analyses', async ({ headers, query, set }) => {
   }
 });
 
+registerPuzzleDeletion(app, hasAdminAccess);
+
 app.get('/api/admin/puzzles', async ({ headers, query, set }) => {
   if (!hasAdminAccess(headers)) {
     set.status = 401;
@@ -3698,7 +3701,7 @@ app.get('/api/admin/puzzles', async ({ headers, query, set }) => {
       filter.isBlocked = { $ne: true };
     }
 
-    const [puzzles, total] = await Promise.all([
+    const [puzzles, total, unfilteredTotal] = await Promise.all([
       Puzzle.find(filter)
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -3706,10 +3709,12 @@ app.get('/api/admin/puzzles', async ({ headers, query, set }) => {
         .select('sourceGameId sourcePly initialFEN sideToMove solution difficulty themes status likesCount dislikesCount isBlocked blockedAt blockedReason createdAt')
         .lean(),
       Puzzle.countDocuments(filter),
+      Object.keys(filter).length ? Puzzle.countDocuments({}) : undefined,
     ]);
 
     return {
       success: true,
+      totalPuzzles: unfilteredTotal ?? total,
       puzzles: puzzles.map((puzzle: any) => ({
         id: puzzle._id?.toString(),
         sourceGameId: puzzle.sourceGameId,

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { adminRequest, API_BASE_URL, GAME_BASE_URL } from './api';
 import { DailyChartSection } from './DailyChartSection';
 import { GameAnalysesSection } from './GameAnalysesSection';
+import { PuzzleDeletionDialog, type BlockedPuzzle } from './PuzzleDeletionDialog';
 import { TournamentsSection } from './TournamentsSection';
 
 type OverviewStats = {
@@ -80,7 +81,11 @@ function App() {
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [loadingPuzzles, setLoadingPuzzles] = useState(true);
   const [actionUserId, setActionUserId] = useState<string | null>(null);
-  const [actionPuzzleId, setActionPuzzleId] = useState<string | null>(null);
+  const [puzzleBusy, setPuzzleBusy] = useState(false);
+  const [totalPuzzles, setTotalPuzzles] = useState<number | null>(null);
+  const [deletion, setDeletion] = useState<{ puzzles: BlockedPuzzle[]; bulk: boolean } | null>(null);
+  const [deleteMessage, setDeleteMessage] = useState('');
+  const puzzleRequest = useRef(0);
   const [error, setError] = useState<string | null>(null);
 
   const [searchInput, setSearchInput] = useState('');
@@ -133,6 +138,7 @@ function App() {
   }, [blockedFilter, page, search, verifiedFilter]);
 
   const loadPuzzles = useCallback(async () => {
+    const request = ++puzzleRequest.current;
     setLoadingPuzzles(true);
     try {
       const params = new URLSearchParams({
@@ -145,13 +151,20 @@ function App() {
       const data = await adminRequest<{
         success: true;
         puzzles: AdminPuzzle[];
+        totalPuzzles: number;
         pagination: Pagination;
       }>(`/admin/puzzles?${params.toString()}`);
 
+      if (request !== puzzleRequest.current) return;
+      setTotalPuzzles(data.totalPuzzles ?? data.pagination.total);
+      if (puzzlesPage > Math.max(1, data.pagination.totalPages)) {
+        setPuzzlesPage(Math.max(1, data.pagination.totalPages));
+        return;
+      }
       setPuzzles(data.puzzles);
       setPuzzlesPagination(data.pagination);
     } finally {
-      setLoadingPuzzles(false);
+      if (request === puzzleRequest.current) setLoadingPuzzles(false);
     }
   }, [puzzleBlockedFilter, puzzleStatusFilter, puzzlesPage]);
 
@@ -268,8 +281,9 @@ function App() {
   );
 
   const executePuzzleAction = useCallback(
-    async (puzzleId: string, runner: () => Promise<void>) => {
-      setActionPuzzleId(puzzleId);
+    async (runner: () => Promise<void>) => {
+      setPuzzleBusy(true);
+      setDeleteMessage('');
       setError(null);
       try {
         await runner();
@@ -277,7 +291,7 @@ function App() {
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unknown error');
       } finally {
-        setActionPuzzleId(null);
+        setPuzzleBusy(false);
       }
     },
     [loadPuzzles]
@@ -286,7 +300,8 @@ function App() {
   const handleBlockPuzzle = useCallback(
     async (puzzle: AdminPuzzle) => {
       const reason = window.prompt('Reason for blocking (optional):', puzzle.blockedReason || '');
-      await executePuzzleAction(puzzle.id, async () => {
+      if (reason === null) return;
+      await executePuzzleAction(async () => {
         await adminRequest(`/admin/puzzles/${puzzle.id}/block`, {
           method: 'PATCH',
           body: JSON.stringify({ reason: reason || undefined }),
@@ -298,12 +313,53 @@ function App() {
 
   const handleUnblockPuzzle = useCallback(
     async (puzzle: AdminPuzzle) => {
-      await executePuzzleAction(puzzle.id, async () => {
+      await executePuzzleAction(async () => {
         await adminRequest(`/admin/puzzles/${puzzle.id}/unblock`, { method: 'PATCH' });
       });
     },
     [executePuzzleAction]
   );
+
+  async function reviewDeletion(puzzle?: AdminPuzzle) {
+    setPuzzleBusy(true);
+    setError(null);
+    setDeleteMessage('');
+    try {
+      const { puzzles: selection } = await adminRequest<{ puzzles: BlockedPuzzle[] }>(
+        '/admin/puzzles/blocked' + (puzzle ? `?id=${puzzle.id}` : '')
+      );
+      if (!selection.length || selection.some(item => !item.isBlocked) ||
+          (puzzle && (selection.length !== 1 || selection[0]._id !== puzzle.id))) {
+        throw new Error('The selection changed. Refresh puzzles and try again.');
+      }
+      setDeletion({ puzzles: selection, bulk: !puzzle });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load blocked puzzles.');
+    } finally {
+      setPuzzleBusy(false);
+    }
+  }
+
+  async function confirmDeletion() {
+    if (!deletion || puzzleBusy) return;
+    const ids = deletion.puzzles.map(item => item._id);
+    setPuzzleBusy(true);
+    try {
+      const { deletedCount } = await adminRequest<{ deletedCount: number }>(
+        `/admin/puzzles/${deletion.bulk ? 'blocked' : ids[0]}`, {
+          method: 'DELETE',
+          body: JSON.stringify({ confirm: true, ids: deletion.bulk ? ids : undefined }),
+        }
+      );
+      setDeleteMessage(`Deleted ${deletedCount} blocked ${deletedCount === 1 ? 'puzzle' : 'puzzles'}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not confirm deletion.');
+    } finally {
+      setDeletion(null);
+      setPuzzleBusy(false);
+      await loadPuzzles().catch(() => setError('Could not reload puzzles. Please refresh.'));
+    }
+  }
 
   const handleImportPuzzles = useCallback(async () => {
     if (!puzzleImportFile) {
@@ -312,6 +368,7 @@ function App() {
     }
 
     setImportingPuzzles(true);
+    setDeleteMessage('');
     setPuzzleImportResult(null);
     setError(null);
 
@@ -351,6 +408,7 @@ function App() {
   const canGoNext = (usersPagination?.page || 1) < (usersPagination?.totalPages || 1);
   const canGoPuzzlesPrev = (puzzlesPagination?.page || 1) > 1;
   const canGoPuzzlesNext = (puzzlesPagination?.page || 1) < (puzzlesPagination?.totalPages || 1);
+  const puzzleControlsDisabled = puzzleBusy || importingPuzzles || loadingPuzzles;
 
   return (
     <div className="page">
@@ -416,7 +474,7 @@ function App() {
           </article>
           <article className="stat-card">
             <p>Total puzzles</p>
-            <h2>{puzzlesPagination?.total ?? '-'}</h2>
+            <h2>{totalPuzzles ?? '-'}</h2>
           </article>
           <article className="stat-card">
             <p>Quick play searches</p>
@@ -446,20 +504,26 @@ function App() {
               <p className="hint">Generated tasks, user rating and publishing safety</p>
             </div>
             <div className="toolbar-controls">
-              <select value={puzzleStatusFilter} onChange={(e) => setPuzzleStatusFilter(e.target.value as typeof puzzleStatusFilter)}>
+              <select disabled={puzzleBusy} value={puzzleStatusFilter} onChange={(e) => setPuzzleStatusFilter(e.target.value as typeof puzzleStatusFilter)}>
                 <option value="all">All statuses</option>
                 <option value="draft">Draft</option>
                 <option value="published">Published</option>
                 <option value="rejected">Rejected</option>
               </select>
-              <select value={puzzleBlockedFilter} onChange={(e) => setPuzzleBlockedFilter(e.target.value as typeof puzzleBlockedFilter)}>
+              <select disabled={puzzleBusy} value={puzzleBlockedFilter} onChange={(e) => setPuzzleBlockedFilter(e.target.value as typeof puzzleBlockedFilter)}>
                 <option value="all">All puzzles</option>
                 <option value="active">Only active</option>
                 <option value="blocked">Only blocked</option>
               </select>
-              <button className="btn" onClick={() => void loadPuzzles()} disabled={loadingPuzzles}>
+              <button className="btn" onClick={() => void loadPuzzles()} disabled={puzzleControlsDisabled}>
                 Refresh puzzles
               </button>
+              {puzzleBlockedFilter === 'blocked' && puzzleStatusFilter === 'all' && (
+                <button className="btn danger" onClick={() => void reviewDeletion()}
+                  disabled={puzzleControlsDisabled || !puzzlesPagination?.total}>
+                  Delete all blocked
+                </button>
+              )}
             </div>
           </div>
 
@@ -479,7 +543,7 @@ function App() {
                   setError(null);
                 }}
               />
-              <button className="btn success" onClick={() => void handleImportPuzzles()} disabled={!puzzleImportFile || importingPuzzles}>
+              <button className="btn success" onClick={() => void handleImportPuzzles()} disabled={!puzzleImportFile || puzzleControlsDisabled}>
                 {importingPuzzles ? 'Importing...' : 'Import JSON'}
               </button>
             </div>
@@ -499,6 +563,11 @@ function App() {
             )}
           </div>
 
+          {deleteMessage && <p className="import-result" role="status">{deleteMessage}</p>}
+          {deletion && (
+            <PuzzleDeletionDialog {...deletion} deleting={puzzleBusy}
+              onCancel={() => setDeletion(null)} onConfirm={() => void confirmDeletion()} />
+          )}
           <div className="table-wrap">
             <table>
               <thead>
@@ -555,18 +624,19 @@ function App() {
                         </td>
                         <td>
                           {puzzle.isBlocked ? (
-                            <button
-                              className="btn success"
-                              onClick={() => void handleUnblockPuzzle(puzzle)}
-                              disabled={actionPuzzleId === puzzle.id}
-                            >
-                              Unblock
-                            </button>
+                            <div className="actions">
+                              <button className="btn success" onClick={() => void handleUnblockPuzzle(puzzle)} disabled={puzzleControlsDisabled}>
+                                Unblock
+                              </button>
+                              <button className="btn danger" onClick={() => void reviewDeletion(puzzle)} disabled={puzzleControlsDisabled}>
+                                Delete
+                              </button>
+                            </div>
                           ) : (
                             <button
                               className="btn warning"
                               onClick={() => void handleBlockPuzzle(puzzle)}
-                              disabled={actionPuzzleId === puzzle.id}
+                              disabled={puzzleControlsDisabled}
                             >
                               Block
                             </button>
@@ -585,10 +655,10 @@ function App() {
               Page {puzzlesPagination?.page || 1} / {puzzlesPagination?.totalPages || 1} | Total puzzles: {puzzlesPagination?.total || 0}
             </span>
             <div className="actions">
-              <button className="btn" disabled={!canGoPuzzlesPrev || loadingPuzzles} onClick={() => setPuzzlesPage((p) => p - 1)}>
+              <button className="btn" disabled={!canGoPuzzlesPrev || puzzleControlsDisabled} onClick={() => setPuzzlesPage((p) => p - 1)}>
                 Prev
               </button>
-              <button className="btn" disabled={!canGoPuzzlesNext || loadingPuzzles} onClick={() => setPuzzlesPage((p) => p + 1)}>
+              <button className="btn" disabled={!canGoPuzzlesNext || puzzleControlsDisabled} onClick={() => setPuzzlesPage((p) => p + 1)}>
                 Next
               </button>
             </div>
