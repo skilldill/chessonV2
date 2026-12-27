@@ -1,14 +1,18 @@
 import { AppTopBar } from "../../components/AppTopBar/AppTopBar";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useHistory } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { PuzzleAccuracy } from "../../components/PuzzleAccuracy";
-import { modes, timedDurations, nextPuzzle, loadResults, type PuzzleMode } from "../../utils/puzzleTraining";
+import {
+  modes, timedDurations, timedIncrements, nextPuzzle, loadResults,
+  readTimedSettings, saveTimedSettings, type PuzzleMode,
+} from "../../utils/puzzleTraining";
 
-const tones = { all: "purple", easy: "green", medium: "yellow", hard: "rose", progressive: "blue" };
+const tones = { timed: "blue", all: "purple", easy: "green", medium: "yellow", hard: "rose", progressive: "blue" };
 
-function ModeIcon({ mode }: { mode: PuzzleMode }) {
+function ModeIcon({ mode }: { mode: PuzzleMode | "timed" }) {
   const paths = {
+    timed: "M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4",
     all: "M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 4.5-3.1m5-6C16 6.8 17 6 19 6h2m-3-3 3 3-3 3",
     easy: "M9 10a4 4 0 1 1 6 0M8 10h8v3H8zM9 13c0 3-1 4-3 5v3h12v-3c-2-1-3-2-3-5M6 18h12",
     medium: "M5 3h3v3h2.5V3h3v3H16V3h3v6l-3 2H8L5 9zM8 11l-1 6-2 1v3h14v-3l-2-1-1-6M7 17h10",
@@ -22,9 +26,29 @@ function ModeIcon({ mode }: { mode: PuzzleMode }) {
   );
 }
 
+function TimeOptions({ label, values, selected, onSelect, bonus }: {
+  label: string; values: readonly number[]; selected: number; onSelect: (value: number) => void; bonus?: boolean;
+}) {
+  const { t } = useTranslation();
+  return <fieldset>
+    <legend className="mb-2 text-sm text-white/80">{label}</legend>
+    <div className="grid grid-cols-3 gap-2">
+      {values.map(value => (
+        <button key={value} type="button" aria-pressed={selected === value} onClick={() => onSelect(value)}
+          className="h-11 cursor-pointer rounded-xl border border-white/15 bg-white/5 font-semibold tabular-nums transition hover:border-white/35 aria-pressed:border-indigo-400 aria-pressed:bg-indigo-500/30">
+          {bonus && value > 0 ? "+" : ""}{t("profile.seconds", { count: value })}
+        </button>
+      ))}
+    </div>
+  </fieldset>;
+}
+
 export function PuzzleListScreen() {
   const { t } = useTranslation();
   const history = useHistory();
+  const timeDialog = useRef<HTMLDialogElement>(null);
+  const [seconds, setSeconds] = useState<number>(timedDurations[0]);
+  const [increment, setIncrement] = useState<number>(0);
   const [pending, setPending] = useState<PuzzleMode | null>(null);
   const [error, setError] = useState("");
 
@@ -37,6 +61,13 @@ export function PuzzleListScreen() {
     });
     return () => controller.abort();
   }, []);
+
+  function openTimeDialog() {
+    const saved = readTimedSettings();
+    setSeconds(saved.seconds);
+    setIncrement(saved.increment);
+    timeDialog.current?.showModal();
+  }
 
   async function start(mode: PuzzleMode) {
     const origin = history.location;
@@ -69,36 +100,16 @@ export function PuzzleListScreen() {
           <section aria-busy={pending !== null}>
             <h2 className="mb-3 text-xl font-semibold sm:mb-4">{t("puzzles.chooseMode")}</h2>
             <div className="grid gap-2 sm:gap-3">
-              <div className="winter-card px-4 py-4 sm:px-5" data-tone="blue">
-                <div className="flex items-center gap-3 sm:gap-4">
-                  <span className="winter-card-icon grid size-10 shrink-0 place-items-center rounded-xl sm:size-12">
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" className="size-6">
-                      <circle cx="12" cy="14" r="8" /><path d="M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4" />
-                    </svg>
-                  </span>
-                  <h3 className="font-semibold sm:text-lg">{t("timed.title")}</h3>
-                </div>
-                <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-                  {timedDurations.map(seconds => (
-                    <button key={seconds} type="button" disabled={pending !== null}
-                      aria-label={t("timed.start", { count: seconds })}
-                      onClick={() => history.push("/puzzles/timed/" + seconds)}
-                      className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-sky-200/20 bg-sky-200/10 font-semibold text-sky-50 transition hover:bg-sky-200/20 active:scale-95">
-                      {t("profile.seconds", { count: seconds })}
-                      <svg aria-hidden="true" className="size-3 text-sky-200" viewBox="0 0 12 12" fill="currentColor"><path d="M2 1L11 6 2 11Z" /></svg>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {modes.map(mode => (
+              {(["timed", ...modes] as const).map(mode => (
                 <button type="button" key={mode} data-tone={tones[mode]} disabled={pending !== null}
-                  onClick={() => void start(mode)}
+                  aria-haspopup={mode === "timed" ? "dialog" : undefined}
+                  onClick={() => mode === "timed" ? openTimeDialog() : void start(mode)}
                   className="winter-card group flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2 sm:gap-4 sm:py-3 text-left transition active:scale-[0.99] disabled:cursor-wait sm:min-h-20 sm:px-5">
                   <span className="winter-card-icon grid size-10 shrink-0 place-items-center rounded-xl border sm:size-12">
                     <ModeIcon mode={mode} />
                   </span>
                   <span className="grow">
-                    <span className="block text-base font-semibold sm:text-lg">{t(`puzzles.mode.${mode}`)}</span>
+                    <span className="block text-base font-semibold sm:text-lg">{t(mode === "timed" ? "timed.title" : `puzzles.mode.${mode}`)}</span>
                     {mode === "progressive" && <span className="block text-[13px] text-white/75 sm:text-sm">{t("puzzles.progression")}</span>}
                   </span>
                   {pending === mode ? (
@@ -115,6 +126,25 @@ export function PuzzleListScreen() {
           </section>
         </div>
       </div>
+      <dialog ref={timeDialog} aria-labelledby="timed-title"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-white/15 bg-[#121217] text-white shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+        onClick={event => { if (event.target === event.currentTarget) timeDialog.current?.close(); }}>
+        <form className="space-y-5 p-5 sm:p-6" onSubmit={event => {
+          event.preventDefault();
+          saveTimedSettings(seconds, increment);
+          timeDialog.current?.close();
+          history.push(`/puzzles/timed/${seconds}?increment=${increment}`);
+        }}>
+          <h2 id="timed-title" className="text-center text-xl font-semibold">{t("timed.title")}</h2>
+          <TimeOptions label={t("timed.base")} values={timedDurations} selected={seconds} onSelect={setSeconds} />
+          <TimeOptions label={t("timed.increment")} values={timedIncrements} selected={increment} onSelect={setIncrement} bonus />
+          <div className="grid grid-cols-2 gap-3 font-semibold">
+            <button type="button" className="min-h-12 cursor-pointer rounded-xl border border-white/15 bg-white/10 hover:bg-white/15"
+              onClick={() => timeDialog.current?.close()}>{t("common.cancel")}</button>
+            <button type="submit" className="min-h-12 cursor-pointer rounded-xl bg-[#4F39F6] hover:bg-[#604df1]">{t("timed.start")}</button>
+          </div>
+        </form>
+      </dialog>
     </main>
   );
 }

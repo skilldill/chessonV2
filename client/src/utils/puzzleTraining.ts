@@ -4,12 +4,34 @@ import type { PuzzleDifficulty, PuzzleListItem } from "../types/puzzle";
 import { getRecentPuzzleIds } from "./recentPuzzles";
 
 export const timedDurations = [10, 20, 30] as const;
+export const timedIncrements = [0, 1, 2, 3, 5, 10] as const;
 export const modes = ["all", "progressive", "easy", "medium", "hard"] as const;
 export type PuzzleMode = typeof modes[number];
 export type PuzzleSeries = { mode: PuzzleMode; solved: number; remaining: string[] };
 
 const RESULT_KEY = "chesson.puzzleResults.v1";
+const TIMED_SETTINGS_KEY = "chesson.timedPuzzleSettings.v1";
 export const RESULT_LIMIT = 30;
+
+export function readTimedSettings(): { seconds: number; increment: number } {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TIMED_SETTINGS_KEY) ?? "null");
+    if (timedDurations.includes(saved?.seconds) && timedIncrements.includes(saved?.increment)) {
+      return { seconds: saved.seconds, increment: saved.increment };
+    }
+  } catch {
+    // Missing storage or malformed settings should not prevent a new run.
+  }
+  return { seconds: timedDurations[0], increment: timedIncrements[0] };
+}
+
+export function saveTimedSettings(seconds: number, increment: number) {
+  try {
+    localStorage.setItem(TIMED_SETTINGS_KEY, JSON.stringify({ seconds, increment }));
+  } catch {
+    // Play with the selected settings even when persistent storage is blocked.
+  }
+}
 
 export function readResults(): boolean[] {
   try {

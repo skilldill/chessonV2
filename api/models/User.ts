@@ -13,7 +13,7 @@ export interface IUser extends Document {
   name?: string;
   avatar?: string;
   appearance?: IAppearance;
-  timedRecords?: { s10?: number; s20?: number; s30?: number };
+  timedRecords?: Record<string, number>;
   emailVerified: boolean;
   isBlocked: boolean;
   blockedReason?: string;
@@ -70,7 +70,8 @@ const UserSchema = new Schema<IUser>(
       default: () => ({ chessboardTheme: 'default' })
     },
     timedRecords: {
-      type: new Schema({ s10: Number, s20: Number, s30: Number }, { _id: false }),
+      type: Map,
+      of: Number,
       select: false,
     },
     emailVerified: {

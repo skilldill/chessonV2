@@ -32,6 +32,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .timed-bonus { animation: timed-bonus 1.2s ease-out forwards; }
+  @keyframes timed-bonus {
+    60% { opacity: 1; }
+    to { opacity: 0; transform: translateY(-10px); }
+  }
   .timed-count { animation: timed-pop 0.32s ease-out; }
   @keyframes timed-pop {
     from { transform: scale(0.9); opacity: 0.6; }

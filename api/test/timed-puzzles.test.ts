@@ -52,6 +52,10 @@ describe('timed puzzles', () => {
   test('rejects invalid durations and incomplete batches', async () => {
     const { aggregate } = prepare(0, { ...groups, hard: groups.hard.slice(1) });
     expect((await post('start', { seconds: 15 })).status).toBe(400);
+    expect((await post('start', { seconds: 10, feedbackMs: 1000 })).status).toBe(400);
+    for (const increment of [-1, 0.5, 4, 6, 11, '5']) {
+      expect((await post('start', { seconds: 10, increment })).status).toBe(400);
+    }
     expect(aggregate).not.toHaveBeenCalled();
     expect((await post('start', { seconds: 20 })).status).toBe(409);
   });
@@ -75,6 +79,73 @@ describe('timed puzzles', () => {
       expect(update.mock.calls[0]!.at(2)).toMatchObject({ projection: { timedRecords: 1 } });
     });
   }
+
+  for (const increment of [0, 1, 2, 3, 5, 10]) {
+    test(`awards each solution exactly ${increment}s and checks its own deadline`, async () => {
+      const { write, update, advance } = prepare(8);
+      const batch = await (await post('start', { seconds: 10, increment })).json();
+      expect(batch.increment).toBe(increment);
+      const deadline = 10000 + increment * 1000;
+      const answers = [first, { ...second, elapsedMs: deadline - 1 }];
+      const body = { runId: batch.runId, answers };
+      advance(13000 + 2 * increment * 1000 - 1);
+      expect((await post('finish', body)).status).toBe(400);
+      advance(13000 + 2 * increment * 1000);
+      expect((await post('finish', { ...body, answers: [first, { ...second, elapsedMs: deadline }] })).status).toBe(400);
+      expect(write).not.toHaveBeenCalled();
+      const result = await (await post('finish', body)).json();
+      expect(result.best).toBe(increment ? 2 : 8);
+      expect(result.newRecord).toBe(increment > 0);
+      const field = increment ? `s10i${increment}` : 's10';
+      expect(update.mock.calls[0]![1]).toMatchObject({ $max: { [`timedRecords.${field}`]: 2 } });
+      expect(write).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  for (const increment of [0, 2]) {
+    test(`pauses the clock for feedback separately from the ${increment}s increment`, async () => {
+      const { write, advance } = prepare();
+      const { runId, feedbackMs } = await (await post('start', { seconds: 10, increment, feedbackMs: 500 })).json();
+      expect(feedbackMs).toBe(500);
+      const secondDeadline = 10500 + increment * 1000;
+      const answers = [first, { ...second, elapsedMs: secondDeadline - 1 }];
+      const end = 3000 + 10000 + 2 * (500 + increment * 1000);
+      advance(end - 1);
+      expect((await post('finish', { runId, answers })).status).toBe(400);
+      advance(end);
+      for (const elapsedMs of [first.elapsedMs + 499, secondDeadline]) {
+        expect((await post('finish', { runId, answers: [first, { ...second, elapsedMs }] })).status).toBe(400);
+      }
+      expect(write).not.toHaveBeenCalled();
+      expect((await post('finish', { runId, answers })).status).toBe(200);
+      expect(write.mock.calls[0]![0]).toHaveLength(2);
+    });
+  }
+
+  test('a long run finishes on the last puzzle without waiting for unused bonus time', async () => {
+    const { advance, write } = prepare();
+    const { runId } = await (await post('start', { seconds: 30, increment: 10 })).json();
+    const answers = [...groups.easy, ...groups.medium, ...groups.hard].map((puzzle, index) => ({
+      clean: true, elapsedMs: index * 10000 + 1000,
+      moves: puzzle.solution.map(move => [...move.from, ...move.to]),
+    }));
+    advance(3000 + 991000);
+    const result = await (await post('finish', { runId, answers })).json();
+    expect(result.solved).toBe(100);
+    expect(write.mock.calls[0]![0]).toHaveLength(100);
+  });
+
+  test('finish cannot change the increment or claim time without a correct answer', async () => {
+    const { advance, write } = prepare();
+    const { runId } = await (await post('start', { seconds: 10, increment: 2 })).json();
+    advance(18000);
+    for (const answers of [[{ ...first, elapsedMs: 10000 }], [first, { ...second, elapsedMs: 12500 }], [second]]) {
+      expect((await post('finish', { runId, answers, increment: 10 })).status).toBe(400);
+    }
+    advance(28001);
+    expect((await post('finish', { runId, answers: [] })).status).toBe(400);
+    expect(write).not.toHaveBeenCalled();
+  });
 
   test('rejects a wrong line, late move, changed player and expired run', async () => {
     const { write, update, advance } = prepare();
@@ -127,19 +198,22 @@ test.skipIf(!port || process.env.WITHOUT_MONGO === 'true')('MongoDB keeps indepe
       ({ ...puzzle, sourceGameId: id, difficulty })));
     const now = Date.now();
     const clock = spyOn(Date, 'now').mockReturnValue(now);
-    for (const [seconds, count, best] of [[10, 11, 11], [10, 1, 11], [20, 2, 2], [30, 3, 3]] as const) {
+    for (const [seconds, increment, count, best] of [
+      [10, 0, 11, 11], [10, 0, 1, 11], [20, 0, 2, 2], [30, 0, 3, 3],
+      [10, 3, 4, 4], [10, 3, 2, 4], [10, 10, 1, 1],
+    ] as const) {
       clock.mockReturnValue(now);
-      const batch = await (await post('start', { seconds })).json();
+      const batch = await (await post('start', { seconds, increment })).json();
       expect(new Set(batch.puzzles.map((p: { id: string }) => p.id)).size).toBe(100);
-      clock.mockReturnValue(now + seconds * 1000 + 3100);
+      clock.mockReturnValue(now + (seconds + count * increment) * 1000 + 3100);
       const answers = Array.from({ length: count }, (_, i) => ({ clean: i !== 0, elapsedMs: 200 * i, moves: [[4, 7, 4, 0]] }));
       const result = await (await post('finish', { runId: batch.runId, answers })).json();
       expect(result.best).toBe(best);
     }
     const user = await User.findById(account).select('timedRecords').lean();
-    expect(user?.timedRecords).toEqual({ s10: 11, s20: 2, s30: 3 });
-    expect(await PuzzleCompletion.countDocuments({ userId: account })).toBe(17);
-    expect(await PuzzleCompletion.countDocuments({ clean: false })).toBe(4);
+    expect(user?.timedRecords).toEqual({ s10: 11, s20: 2, s30: 3, s10i3: 4, s10i10: 1 });
+    expect(await PuzzleCompletion.countDocuments({ userId: account })).toBe(24);
+    expect(await PuzzleCompletion.countDocuments({ clean: false })).toBe(7);
     expect(await PuzzleCompletion.countDocuments({ difficulty: 'hard' })).toBe(1);
     await Puzzle.updateOne({ difficulty: 'hard' }, { $set: { isBlocked: true } });
     expect((await post('start', { seconds: 10 })).status).toBe(409);

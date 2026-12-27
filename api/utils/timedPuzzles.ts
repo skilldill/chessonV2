@@ -17,8 +17,11 @@ type Result = { success: true; personal: boolean; solved: number; best?: number;
 type Run = {
   userId?: string;
   seconds: Duration;
+  increment: number;
+  feedbackMs: number;
   startsAt: number;
   expected: Expected[];
+  expiry?: ReturnType<typeof setTimeout>;
   saving?: Promise<Result>;
 };
 
@@ -35,14 +38,19 @@ async function samplePositions() {
   return levels.flatMap(level => groups[level]);
 }
 
+function durationMs(run: Run, solved: number) {
+  return run.seconds * 1000 + solved * (run.increment * 1000 + run.feedbackMs);
+}
+
 function validAnswers(run: Run, answers: Answer[], now: number) {
-  const duration = run.seconds * 1000;
+  const duration = durationMs(run, answers.length);
   if (now < run.startsAt || now > run.startsAt + duration + DELIVERY_GRACE_MS) return false;
   if (answers.length < run.expected.length && now < run.startsAt + duration) return false;
   return answers.every(({ moves, elapsedMs }, index) => {
     const expected = run.expected[index];
-    return expected && elapsedMs >= 0 && elapsedMs < duration && elapsedMs <= now - run.startsAt
-      && (index === 0 || elapsedMs >= answers[index - 1]!.elapsedMs)
+    // Only earlier solutions can extend this move's deadline.
+    return expected && elapsedMs >= 0 && elapsedMs < durationMs(run, index) && elapsedMs <= now - run.startsAt
+      && (index === 0 || elapsedMs >= answers[index - 1]!.elapsedMs + run.feedbackMs)
       && moves.length === expected.moves.length
       && expected.moves.every((move, i) => move.every((coordinate, j) => moves[i]![j] === coordinate));
   });
@@ -66,7 +74,7 @@ async function saveRun(id: string, run: Run, answers: Answer[]): Promise<Result>
   }
   if (!userId) return { success: true, personal: false, solved };
 
-  const field = `s${seconds}` as const;
+  const field = run.increment ? `s${seconds}i${run.increment}` : `s${seconds}`;
   const previous = await User.findOneAndUpdate(
     { _id: userId, isBlocked: { $ne: true } },
     { $max: { [`timedRecords.${field}`]: solved } },
@@ -94,20 +102,27 @@ export function registerTimedPuzzles(
       }
 
       const runId = randomUUID();
-      const { seconds } = body;
+      const { seconds, increment = 0, feedbackMs = 0 } = body;
       const expected = puzzles.map(({ id, difficulty, solution }) => ({
         id, difficulty,
         moves: solution.filter((_, i) => i % 2 === 0).map(move => [...move.from, ...move.to]),
       }));
-      runs.set(runId, { seconds, userId: user?.userId, expected, startsAt: Date.now() + PREPARATION_MS });
-      setTimeout(() => runs.delete(runId), PREPARATION_MS + seconds * 1000 + DELIVERY_GRACE_MS).unref();
-      return { success: true, puzzles, runId };
+      const run: Run = { seconds, increment, feedbackMs, userId: user?.userId, expected, startsAt: Date.now() + PREPARATION_MS };
+      const maxDuration = durationMs(run, expected.length - 1) + feedbackMs;
+      run.expiry = setTimeout(() => runs.delete(runId), PREPARATION_MS + maxDuration + DELIVERY_GRACE_MS).unref();
+      runs.set(runId, run);
+      return { success: true, puzzles, runId, increment, feedbackMs };
     } catch (error) {
       console.error('Starting timed puzzles failed', error);
       set.status = 500;
       return { success: false, error: 'Failed to prepare timed puzzles' };
     }
-  }, { body: t.Object({ seconds: t.Union([t.Literal(10), t.Literal(20), t.Literal(30)]) }) });
+  }, { body: t.Object({
+    seconds: t.Union([t.Literal(10), t.Literal(20), t.Literal(30)]),
+    increment: t.Optional(t.Union([t.Literal(0), t.Literal(1), t.Literal(2), t.Literal(3), t.Literal(5), t.Literal(10)])),
+    // Older clients advance immediately and never pause the clock.
+    feedbackMs: t.Optional(t.Literal(500)),
+  }) });
 
   app.post('/api/puzzles/timed/finish', async ({ body, headers, set }) => {
     const { runId, answers } = body;
@@ -123,7 +138,12 @@ export function registerTimedPuzzles(
         return { success: false, error: 'Account changed during the run' };
       }
       // A retry after a lost response must not credit the same solves twice.
-      run.saving ??= saveRun(runId, run, answers).catch(error => {
+      run.saving ??= saveRun(runId, run, answers).then(result => {
+        // Once saved, keep only the retry window, not all potential bonuses.
+        clearTimeout(run.expiry);
+        run.expiry = setTimeout(() => runs.delete(runId), DELIVERY_GRACE_MS).unref();
+        return result;
+      }).catch(error => {
         run.saving = undefined;
         throw error;
       });

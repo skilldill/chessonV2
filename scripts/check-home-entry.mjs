@@ -148,7 +148,14 @@ for (const project of ['client', 'mobile']) {
       assert.ok(labels[friendIndex].includes(resources[lang].translation['home.createInvite']));
     });
     test(`${project}/${lang}: increasing difficulty follows all puzzles`, () => {
-      const buttons = elements(render(PuzzleListScreen), 'button').filter(button => attr(button, 'data-tone'));
+      const doc = render(PuzzleListScreen);
+      const [timed, ...buttons] = elements(doc, 'button').filter(button => attr(button, 'data-tone'));
+      assert.equal(text(timed).trim(), i18n.t('timed.title'));
+      assert.equal(attr(timed, 'aria-haspopup'), 'dialog');
+      const [dialog] = elements(doc, 'dialog');
+      const groups = elements(dialog, 'fieldset').map(group => elements(group, 'button'));
+      assert.deepEqual(groups.map(group => group.map(button => parseInt(text(button), 10))), [[10, 20, 30], [0, 1, 2, 3, 5, 10]]);
+      for (const group of groups) assert.deepEqual(group.filter(button => attr(button, 'aria-pressed') === 'true'), [group[0]]);
       const labels = buttons.map(button => text(button).trim());
       const modes = ['all', 'progressive', 'easy', 'medium', 'hard'];
       assert.equal(labels.length, modes.length);

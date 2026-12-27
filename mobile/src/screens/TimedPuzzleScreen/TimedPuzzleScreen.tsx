@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { Link, Redirect, useParams } from "react-router-dom";
+import { Link, Redirect, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChessBoard } from "react-chessboard-ui";
 import { getChessboardConfig } from "../../components/ChessBoardConfigs/ChessBoardConfigs";
@@ -9,7 +9,7 @@ import { useAppearance } from "../../hooks/useAppearance";
 import { usePuzzle } from "../../hooks/usePuzzle";
 import type { MoveData } from "../../types";
 import type { PlayablePuzzle } from "../../types/puzzle";
-import { levelFor, playerMoves, recordResult, timedDurations, trackCompletion } from "../../utils/puzzleTraining";
+import { levelFor, playerMoves, recordResult, timedDurations, timedIncrements, trackCompletion } from "../../utils/puzzleTraining";
 import { isPuzzlePlayable } from "../../utils/puzzleValidation";
 import { rememberRecentPuzzleId } from "../../utils/recentPuzzles";
 import "./timed.css";
@@ -18,15 +18,18 @@ type Batch = { runId: string; puzzles: PlayablePuzzle[] };
 type Answer = { moves: number[][]; clean: boolean; elapsedMs: number };
 type Score = { personal: boolean; best?: number; newRecord?: boolean };
 const preparationMs = 3000;
+const feedbackMs = 500;
 
-async function startRun(seconds: number, signal: AbortSignal): Promise<Batch> {
+async function startRun(seconds: number, increment: number, signal: AbortSignal): Promise<Batch> {
   const response = await fetch(`${API_PREFIX}/puzzles/timed/start`, {
     method: "POST", credentials: "include", signal,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ seconds }),
+    body: JSON.stringify({ seconds, increment, feedbackMs }),
   });
   const data = await response.json();
-  if (!response.ok || !data.success || !data.runId) throw new Error("Cannot start run");
+  if (!response.ok || !data.success || !data.runId || data.increment !== increment || data.feedbackMs !== feedbackMs) {
+    throw new Error("Cannot start run");
+  }
   const puzzles: PlayablePuzzle[] = data.puzzles;
   if (puzzles.length !== 100 || new Set(puzzles.map(p => p.id)).size !== 100 ||
       puzzles.some((p, index) => p.difficulty !== levelFor("progressive", index) || !isPuzzlePlayable(p))) {
@@ -51,8 +54,10 @@ export function TimedPuzzleScreen() {
   const { seconds } = useParams<{ seconds: string }>();
   const [attempt, setAttempt] = useState(0);
   const duration = timedDurations.find(value => String(value) === seconds);
-  if (!duration) return <Redirect to="/puzzles" />;
-  return <TimedSession key={seconds + "-" + attempt} seconds={duration} retry={() => setAttempt(n => n + 1)} />;
+  const bonus = new URLSearchParams(useLocation().search).get("increment") ?? "0";
+  const increment = timedIncrements.find(value => String(value) === bonus);
+  if (!duration || increment === undefined) return <Redirect to="/puzzles" />;
+  return <TimedSession key={`${seconds}-${increment}-${attempt}`} seconds={duration} increment={increment} retry={() => setAttempt(n => n + 1)} />;
 }
 
 function BackLink() {
@@ -62,7 +67,9 @@ function BackLink() {
   </Link>;
 }
 
-function TimedSession({ seconds, retry }: { seconds: number; retry: () => void }) {
+type SessionProps = { seconds: number; increment: number; retry: () => void };
+
+function TimedSession({ seconds, increment, retry }: SessionProps) {
   const { t } = useTranslation();
   const [batch, setBatch] = useState<Batch>();
   const [failed, setFailed] = useState(false);
@@ -70,16 +77,16 @@ function TimedSession({ seconds, retry }: { seconds: number; retry: () => void }
 
   useEffect(() => {
     const controller = new AbortController();
-    startRun(seconds, controller.signal).then(result => {
+    startRun(seconds, increment, controller.signal).then(result => {
       if (!controller.signal.aborted) setBatch(result);
     }).catch(() => {
       if (!controller.signal.aborted) setFailed(true);
     });
     return () => controller.abort();
-  }, [seconds]);
+  }, [seconds, increment]);
 
   return <main className="timed-screen">
-    {batch ? <Round batch={batch} seconds={seconds} theme={chessboardTheme} retry={retry} /> :
+    {batch ? <Round batch={batch} seconds={seconds} increment={increment} theme={chessboardTheme} retry={retry} /> :
       <div className="flex flex-col items-center gap-4 px-5 text-center">
         {failed ? <>
           <p role="alert">{t("timed.loadError")}</p>
@@ -93,12 +100,14 @@ function TimedSession({ seconds, retry }: { seconds: number; retry: () => void }
   </main>;
 }
 
-function Round({ batch, seconds, theme, retry }: { batch: Batch; seconds: number; theme: string; retry: () => void }) {
+function Round({ batch, seconds, increment, theme, retry }: SessionProps & { batch: Batch; theme: string }) {
   const { t } = useTranslation();
   const [startsAt] = useState(() => performance.now() + preparationMs);
-  const endsAt = startsAt + seconds * 1000;
-  const [remaining, setRemaining] = useState(seconds + 3);
+  const [countdown, setCountdown] = useState(preparationMs / 1000);
+  const [remaining, setRemaining] = useState(seconds);
   const [solved, setSolved] = useState(0);
+  const [positionIndex, setPositionIndex] = useState(0);
+  const endsAt = startsAt + seconds * 1000 + solved * (increment * 1000 + feedbackMs);
   const [score, setScore] = useState<Score>();
   const [saveFailed, setSaveFailed] = useState(false);
   const answers = useRef<Answer[]>([]);
@@ -126,14 +135,26 @@ function Round({ batch, seconds, theme, retry }: { batch: Batch; seconds: number
   }, [save]);
 
   useEffect(() => {
+    // Keep the solved board and freeze the clock until the feedback ends.
+    if (positionIndex < solved) {
+      const resumeAt = startsAt + answers.current[solved - 1].elapsedMs + feedbackMs;
+      const timer = window.setTimeout(() => {
+        if (solved === batch.puzzles.length) finish();
+        else setPositionIndex(solved);
+      }, Math.ceil(resumeAt - performance.now()));
+      return () => window.clearTimeout(timer);
+    }
+
     let timer: number;
     function tick() {
       window.clearTimeout(timer);
-      if (finished.current) return;
-      const left = endsAt - performance.now();
+      if (finished.current || solved !== answers.current.length) return;
+      const now = performance.now();
+      const left = endsAt - now;
       if (left <= 0) return finish();
       const whole = Math.ceil(left / 1000);
-      setRemaining(whole);
+      setCountdown(Math.max(0, Math.ceil((startsAt - now) / 1000)));
+      if (now >= startsAt) setRemaining(whole);
       timer = window.setTimeout(tick, Math.ceil(left - (whole - 1) * 1000));
     }
     tick();
@@ -142,7 +163,7 @@ function Round({ batch, seconds, theme, retry }: { batch: Batch; seconds: number
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [endsAt, finish]);
+  }, [startsAt, endsAt, solved, positionIndex, batch.puzzles.length, finish]);
 
   const onSolve = useCallback((id: string, history: MoveData[], clean: boolean) => {
     const now = performance.now();
@@ -151,13 +172,15 @@ function Round({ batch, seconds, theme, retry }: { batch: Batch; seconds: number
     if (now >= endsAt) return finish();
     results.push({ clean, moves: playerMoves(history), elapsedMs: Math.floor(now - startsAt) });
     setSolved(results.length);
-    if (results.length === batch.puzzles.length) finish();
-  }, [batch.puzzles, endsAt, finish, startsAt]);
+    setRemaining(Math.ceil((endsAt - now) / 1000) + increment);
+  }, [batch.puzzles, endsAt, increment, finish, startsAt]);
+
+  const timeControl = t("profile.seconds", { count: seconds }) + (increment ? " + " + t("profile.seconds", { count: increment }) : "");
 
   if (!remaining) return (
     <section className="winter-card timed-result" data-tone="blue" aria-live="polite">
       <h1 className="text-xl font-semibold">{t(solved === batch.puzzles.length ? "timed.complete" : "timed.expired")}</h1>
-      <p className="mt-6 text-sky-100">{t("timed.solved", { count: seconds })}</p>
+      <p className="mt-6 text-sky-100">{t("profile.completed")} · {timeControl}</p>
       <strong className="my-1 block text-8xl font-bold tabular-nums">{solved}</strong>
       <div className="my-5 min-h-7 text-sm">
         {saveFailed ? <p role="alert" className="text-rose-200">{t("timed.saveError")}{" "}
@@ -172,16 +195,21 @@ function Round({ batch, seconds, theme, retry }: { batch: Batch; seconds: number
     </section>
   );
 
-  const position = batch.puzzles[solved];
-  const preparing = remaining > seconds;
+  const position = batch.puzzles[positionIndex];
+  const preparing = countdown > 0;
   return <>
     <div className="timed-game" inert={preparing}>
       <div className="timed-header">
         <div>
           <BackLink />
-          <p className="text-lg font-semibold tabular-nums">{t("profile.completed")} <span className="text-emerald-300">{solved}</span></p>
+          <p className="text-lg font-semibold tabular-nums">
+            {t("profile.completed")} <span className="text-emerald-300">{solved}</span>
+            {increment > 0 && solved > 0 && <span key={solved} className="timed-bonus ml-2 inline-block text-sm text-emerald-300">
+              +{t("profile.seconds", { count: increment })}
+            </span>}
+          </p>
         </div>
-        <ChessTimer timeLineBottom seconds={Math.min(seconds, remaining)} initSeconds={seconds} />
+        <ChessTimer timeLineBottom seconds={remaining} initSeconds={Math.max(seconds, remaining)} />
       </div>
       <div ref={board} className="timed-board">
         {size > 0 && <TimedBoard key={position.id} position={position} size={size} theme={theme} locked={preparing} onSolve={onSolve} />}
@@ -191,14 +219,14 @@ function Round({ batch, seconds, theme, retry }: { batch: Batch; seconds: number
           <span className={`size-3 rounded-full border border-white/60 ${position.sideToMove === "white" ? "bg-white" : "bg-black"}`} />
           {t("quick." + position.sideToMove)}
         </span>
-        <span className="text-white/70">№ {solved + 1} · {t("puzzles.mode." + position.difficulty)}</span>
+        <span className="text-white/70">№ {positionIndex + 1} · {t("puzzles.mode." + position.difficulty)}</span>
       </div>
     </div>
     {preparing && <div className="timed-countdown" role="status">
       <div className="absolute left-5 top-3"><BackLink /></div>
       <p className="text-xl font-semibold text-sky-100">{t("timed.ready")}</p>
-      <div className="timed-count" key={remaining}>{remaining - seconds}</div>
-      <p className="text-white/70">{t("timed.title")} · {t("profile.seconds", { count: seconds })}</p>
+      <div className="timed-count" key={countdown}>{countdown}</div>
+      <p className="text-white/70">{t("timed.title")} · {timeControl}</p>
     </div>}
   </>;
 }
@@ -227,8 +255,12 @@ const TimedBoard = memo(function TimedBoard({ position, size, locked, theme, onS
       change={externalChangeMove}
       config={{ squareSize: size / 8, ...getChessboardConfig(theme) }}
     />
-    {message === "incorrect" && <div role="status" className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-rose-600/90 py-1 text-center text-sm font-semibold">
-      {t("puzzles.incorrectMove")}
-    </div>}
+    {(message === "incorrect" || message === "solved") && (
+      <div role="status" className={`pointer-events-none absolute inset-x-0 top-0 z-10 py-1 text-center text-sm font-semibold ${
+        message === "solved" ? "bg-emerald-700/95" : "bg-rose-600/90"
+      }`}>
+        {t(message === "solved" ? "puzzles.correct" : "puzzles.incorrectMove")}
+      </div>
+    )}
   </>;
 });

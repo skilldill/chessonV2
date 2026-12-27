@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { timedDurations } from "../../utils/puzzleTraining";
+import { timedDurations, timedIncrements } from "../../utils/puzzleTraining";
 import { PuzzleAccuracy } from "../../components/PuzzleAccuracy";
 import { percent, useDuration, type GameStats, type PuzzleStats } from "./profileData";
 
@@ -79,12 +79,18 @@ export function Training({ puzzles: p }: { puzzles: PuzzleStats }) {
     <div className="mt-5 border-t border-white/10 pt-4">
       <h3 className="mb-3 text-base font-semibold">{t("timed.records")}</h3>
       <dl className="grid grid-cols-3 gap-2 sm:gap-4">
-        {timedDurations.map(seconds => (
-          <div className="rounded-2xl border border-sky-200/10 bg-sky-300/5 p-3 text-center" key={seconds}>
-            <dt className="text-sm text-sky-200">{t("profile.seconds", { count: seconds })}</dt>
-            <dd className="mt-1 text-2xl font-bold tabular-nums">{p.timedRecords?.[`s${seconds}`] ?? "—"}</dd>
-          </div>
-        ))}
+        {timedIncrements.flatMap(increment => timedDurations.map(seconds => {
+          const key = increment ? `s${seconds}i${increment}` : `s${seconds}`;
+          const best = p.timedRecords?.[key];
+          if (increment && !best) return null;
+          return <div className="rounded-2xl border border-sky-200/10 bg-sky-300/5 px-1 py-3 text-center" key={key}>
+            <dt className="text-xs text-sky-200 sm:text-sm">
+              {t("profile.seconds", { count: seconds })}
+              {increment > 0 && ` + ${t("profile.seconds", { count: increment })}`}
+            </dt>
+            <dd className="mt-1 text-2xl font-bold tabular-nums">{best ?? "—"}</dd>
+          </div>;
+        }))}
       </dl>
     </div>
   </section>;

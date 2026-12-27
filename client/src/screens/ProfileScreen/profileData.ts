@@ -17,7 +17,7 @@ export type GameStats = Score & {
 type Solved = { total: number; clean: number };
 export type PuzzleStats = Solved & {
   recent: boolean[]; record: number;
-  timedRecords?: { s10?: number; s20?: number; s30?: number };
+  timedRecords?: Record<string, number>;
   levels: Record<PuzzleDifficulty, Solved>; activity: Record<string, Solved>;
 };
 export type Stats = {
