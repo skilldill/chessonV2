@@ -6,11 +6,12 @@ interface ChessTimerProps {
     initSeconds: number;
     seconds: number;
     timeLineBottom?: boolean;
+    expiredAction?: { label: string; onClick: () => void };
     active?: boolean;
 }
 
 export const ChessTimer: FC<ChessTimerProps> = (props) => {
-    const { seconds, initSeconds, timeLineBottom = false, active } = props;
+    const { seconds, initSeconds, expiredAction, timeLineBottom = false, active } = props;
 
     const [minutesStr, secondsStr] = useMemo(
         () => getClockTime(seconds),
@@ -21,10 +22,20 @@ export const ChessTimer: FC<ChessTimerProps> = (props) => {
         () => seconds / (initSeconds / 100),
         [seconds, initSeconds]
     );
-    // const isDangerTime = useMemo(() => timeInPercent < 20, [timeInPercent]);
+    const timerSize = "w-[144px] h-[80px]";
+
+    if (seconds === 0 && expiredAction) {
+        return (
+            <button type="button" onClick={expiredAction.onClick}
+                className={cn(timerSize, "flex cursor-pointer flex-col items-center justify-center rounded-lg border border-red-500/60 bg-red-950 hover:bg-red-900")}>
+                <span className="text-[30px] font-semibold leading-tight text-red-300 tabular-nums">{minutesStr}:{secondsStr}</span>
+                <span className="text-sm font-semibold text-red-100">{expiredAction.label} <span aria-hidden="true">→</span></span>
+            </button>
+        );
+    }
 
     return (
-        <div className={cn("w-[144px] h-[80px] bg-back-secondary flex items-center justify-center rounded-lg overflow-hidden relative transition-all duration-200 active:scale-95 cursor-pointer", { 'opacity-50': !active })}>
+        <div className={cn(timerSize, "bg-back-secondary flex items-center justify-center rounded-lg overflow-hidden relative transition-all duration-200 active:scale-95 cursor-pointer", { 'opacity-50': !active })}>
             <div className={cn('absolute right-0 left-0 h-[6px] bg-indigo-400/20', {
                 'bottom-0': timeLineBottom,
                 'top-0': !timeLineBottom,

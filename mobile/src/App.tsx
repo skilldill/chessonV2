@@ -24,7 +24,7 @@ import { useRestoreGame } from './hooks/useRestoreGame';
 import { useUserAppearancePreload } from './hooks/useUserAppearancePreload';
 import { GameAnalysisScreen } from './screens/GameAnalysisScreen/GameAnalysisScreen';
 import PuzzleListScreen from './screens/PuzzleListScreen/PuzzleListScreen';
-import { TimedPuzzleScreen } from "./screens/TimedPuzzleScreen/TimedPuzzleScreen";
+import { ChallengeScreen, TimedPuzzleScreen } from "./screens/TimedPuzzleScreen/TimedPuzzleScreen";
 import PuzzleScreen from './screens/PuzzleScreen/PuzzleScreen';
 
 const App: React.FC = () => {
@@ -43,6 +43,7 @@ const App: React.FC = () => {
         <Route exact path="/puzzles">
           <PuzzleListScreen />
         </Route>
+        <Route exact path="/challenge/:challengeId" component={ChallengeScreen} />
         <Route exact path="/puzzles/timed/:seconds" component={TimedPuzzleScreen} />
         <Route exact path="/puzzles/:puzzleId">
           <PuzzleScreen />

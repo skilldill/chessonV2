@@ -12,20 +12,22 @@ import type { PlayablePuzzle } from "../../types/puzzle";
 import { levelFor, playerMoves, recordResult, timedDurations, timedIncrements, trackCompletion } from "../../utils/puzzleTraining";
 import { isPuzzlePlayable } from "../../utils/puzzleValidation";
 import { rememberRecentPuzzleId } from "../../utils/recentPuzzles";
+import { Comparison, Invitation, ShareChallenge, type Challenge } from "./Challenge";
 import "./timed.css";
 
 type Batch = { runId: string; puzzles: PlayablePuzzle[] };
 type Answer = { moves: number[][]; clean: boolean; elapsedMs: number };
-type Score = { personal: boolean; best?: number; newRecord?: boolean };
+type Score = { personal: boolean; best?: number; newRecord?: boolean; receipt?: string };
 const preparationMs = 3000;
 const feedbackMs = 500;
 
-async function startRun(seconds: number, increment: number, signal: AbortSignal): Promise<Batch> {
+async function startRun(seconds: number, increment: number, signal: AbortSignal, challengeId?: string): Promise<Batch> {
   const response = await fetch(`${API_PREFIX}/puzzles/timed/start`, {
     method: "POST", credentials: "include", signal,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ seconds, increment, feedbackMs }),
+    body: JSON.stringify({ seconds, increment, feedbackMs, challengeId }),
   });
+  if (challengeId && response.status === 409) throw new Error("Challenge unavailable");
   const data = await response.json();
   if (!response.ok || !data.success || !data.runId || data.increment !== increment || data.feedbackMs !== feedbackMs) {
     throw new Error("Cannot start run");
@@ -60,6 +62,17 @@ export function TimedPuzzleScreen() {
   return <TimedSession key={`${seconds}-${increment}-${attempt}`} seconds={duration} increment={increment} retry={() => setAttempt(n => n + 1)} />;
 }
 
+export function ChallengeScreen() {
+  const { challengeId } = useParams<{ challengeId: string }>();
+  const [challenge, setChallenge] = useState<Challenge>();
+  const [attempt, setAttempt] = useState(0);
+  if (!challenge || challenge.id !== challengeId) {
+    return <Invitation key={challengeId} id={challengeId} onStart={setChallenge} />;
+  }
+  return <TimedSession key={challengeId + "-" + attempt} seconds={challenge.seconds} increment={challenge.increment}
+    challenge={challenge} retry={() => setAttempt(n => n + 1)} />;
+}
+
 function BackLink() {
   const { t } = useTranslation();
   return <Link replace to="/puzzles" className="inline-flex min-h-11 items-center gap-2 text-sm text-white/75 hover:text-white">
@@ -67,29 +80,29 @@ function BackLink() {
   </Link>;
 }
 
-type SessionProps = { seconds: number; increment: number; retry: () => void };
+type SessionProps = { challenge?: Challenge; seconds: number; increment: number; retry: () => void };
 
-function TimedSession({ seconds, increment, retry }: SessionProps) {
+function TimedSession({ seconds, increment, challenge, retry }: SessionProps) {
   const { t } = useTranslation();
   const [batch, setBatch] = useState<Batch>();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"challenge.unavailable" | "timed.loadError">();
   const { chessboardTheme } = useAppearance();
 
   useEffect(() => {
     const controller = new AbortController();
-    startRun(seconds, increment, controller.signal).then(result => {
+    startRun(seconds, increment, controller.signal, challenge?.id).then(result => {
       if (!controller.signal.aborted) setBatch(result);
-    }).catch(() => {
-      if (!controller.signal.aborted) setFailed(true);
+    }).catch(error => {
+      if (!controller.signal.aborted) setFailed(error.message === "Challenge unavailable" ? "challenge.unavailable" : "timed.loadError");
     });
     return () => controller.abort();
-  }, [seconds, increment]);
+  }, [seconds, increment, challenge?.id]);
 
   return <main className="timed-screen">
-    {batch ? <Round batch={batch} seconds={seconds} increment={increment} theme={chessboardTheme} retry={retry} /> :
+    {batch ? <Round challenge={challenge} batch={batch} seconds={seconds} increment={increment} theme={chessboardTheme} retry={retry} /> :
       <div className="flex flex-col items-center gap-4 px-5 text-center">
         {failed ? <>
-          <p role="alert">{t("timed.loadError")}</p>
+          <p role="alert">{t(failed)}</p>
           <button type="button" className="timed-primary" onClick={retry}>{t("puzzles.retry")}</button>
         </> : <>
           <div className="size-10 animate-spin rounded-full border-2 border-sky-300 border-t-transparent" />
@@ -100,7 +113,7 @@ function TimedSession({ seconds, increment, retry }: SessionProps) {
   </main>;
 }
 
-function Round({ batch, seconds, increment, theme, retry }: SessionProps & { batch: Batch; theme: string }) {
+function Round({ batch, seconds, increment, theme, challenge, retry }: SessionProps & { batch: Batch; theme: string }) {
   const { t } = useTranslation();
   const [startsAt] = useState(() => performance.now() + preparationMs);
   const [countdown, setCountdown] = useState(preparationMs / 1000);
@@ -182,9 +195,14 @@ function Round({ batch, seconds, increment, theme, retry }: SessionProps & { bat
 
   if (phase === "result") return (
     <section className="winter-card timed-result" data-tone="blue" aria-live="polite">
-      <h1 className="text-xl font-semibold">{t(solved === batch.puzzles.length ? "timed.complete" : "timed.expired")}</h1>
-      <p className="mt-6 text-sky-100">{t("profile.completed")} · {timeControl}</p>
-      <strong className="my-1 block text-8xl font-bold tabular-nums">{solved}</strong>
+      {challenge ? <>
+        <Comparison solved={solved} target={challenge.score} />
+        <p className="mt-3 text-sm text-sky-100">{t("timed.title")} · {timeControl}</p>
+      </> : <>
+        <h1 className="text-xl font-semibold">{t(solved === batch.puzzles.length ? "timed.complete" : "timed.expired")}</h1>
+        <p className="mt-6 text-sky-100">{t("profile.completed")} · {timeControl}</p>
+        <strong className="my-1 block text-8xl font-bold tabular-nums">{solved}</strong>
+      </>}
       <div className="my-5 min-h-7 text-sm">
         {saveFailed ? <p role="alert" className="text-rose-200">{t("timed.saveError")}{" "}
           <button className="cursor-pointer underline" onClick={save}>{t("puzzles.retry")}</button></p>
@@ -193,6 +211,7 @@ function Round({ batch, seconds, increment, theme, retry }: SessionProps & { bat
           : score.newRecord ? <p className="text-lg font-semibold text-emerald-300">{t("timed.record")}</p>
           : <p>{t("timed.best")} · {score.best}</p>}
       </div>
+      {score?.receipt && <ShareChallenge receipt={score.receipt} reply={!!challenge} />}
       <button type="button" className="timed-primary mb-2 w-full" onClick={retry}>{t("timed.again")}</button>
       <BackLink />
     </section>
@@ -213,19 +232,16 @@ function Round({ batch, seconds, increment, theme, retry }: SessionProps & { bat
           </p>
         </div>
         <div className="timed-clock">
-          {phase === "overtime" ? (
-            <div className="flex h-[68px] w-[128px] flex-col justify-between text-center text-sm font-semibold">
-              <p role="status" className="text-amber-300">{t("timed.expired")}</p>
-              <button type="button" className="min-h-11 cursor-pointer rounded-xl bg-indigo-600 text-white hover:bg-indigo-500"
-                onClick={() => setPhase("result")}>{t("timed.viewResult")}</button>
-            </div>
-          ) : (
-            <ChessTimer timeLineBottom seconds={remaining} initSeconds={Math.max(seconds, remaining)} />
-          )}
+          <ChessTimer timeLineBottom
+            seconds={phase === "overtime" ? 0 : remaining}
+            initSeconds={Math.max(seconds, remaining)}
+            expiredAction={{ label: t("timed.viewResult"), onClick: () => setPhase("result") }}
+          />
         </div>
       </div>
       <div ref={board} className="timed-board">
-        {size > 0 && <TimedBoard key={position.id} position={position} size={size} theme={theme} locked={preparing} onSolve={onSolve} />}
+        {size > 0 && <TimedBoard key={position.id} position={position} size={size} theme={theme}
+          locked={preparing} expired={phase === "overtime"} onSolve={onSolve} />}
       </div>
       <div className="timed-footer">
         <span className="flex items-center gap-2">
@@ -244,13 +260,22 @@ function Round({ batch, seconds, increment, theme, retry }: SessionProps & { bat
   </>;
 }
 
-const TimedBoard = memo(function TimedBoard({ position, size, locked, theme, onSolve }: {
-  position: PlayablePuzzle; size: number; locked: boolean; theme: string;
+const TimedBoard = memo(function TimedBoard({ position, size, locked, expired, theme, onSolve }: {
+  position: PlayablePuzzle; size: number; locked: boolean; expired: boolean; theme: string;
   onSolve: (id: string, history: MoveData[], clean: boolean) => void;
 }) {
   const { t } = useTranslation();
   const { boardFen, boardResetVersion, playerColor, externalChangeMove, isLocked, submitMove, message } =
     usePuzzle(position.id, { timed: { position, onSolve: (moves, clean) => onSolve(position.id, moves, clean) } });
+
+  const [expiryDismissed, setExpiryDismissed] = useState(false);
+  useEffect(() => {
+    if (!expired) return;
+    const timer = window.setTimeout(() => setExpiryDismissed(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, [expired]);
+
+  const notice = message ?? (expired && !expiryDismissed ? "expired" : null);
 
   useEffect(() => {
     if (!locked) rememberRecentPuzzleId(position.id);
@@ -268,11 +293,11 @@ const TimedBoard = memo(function TimedBoard({ position, size, locked, theme, onS
       change={externalChangeMove}
       config={{ squareSize: size / 8, ...getChessboardConfig(theme) }}
     />
-    {(message === "incorrect" || message === "solved") && (
+    {notice && (
       <div role="status" className={`pointer-events-none absolute inset-x-0 top-0 z-10 py-1 text-center text-sm font-semibold ${
-        message === "solved" ? "bg-emerald-700/95" : "bg-rose-600/90"
+        notice === "solved" ? "bg-emerald-700/95" : "bg-rose-600/90"
       }`}>
-        {t(message === "solved" ? "puzzles.correct" : "puzzles.incorrectMove")}
+        {t(notice === "expired" ? "timed.expired" : notice === "solved" ? "puzzles.correct" : "puzzles.incorrectMove")}
       </div>
     )}
   </>;

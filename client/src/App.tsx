@@ -41,7 +41,7 @@ import { GameAnalysisScreen } from "./screens/GameAnalysisScreen/GameAnalysisScr
 import { AppTopBar } from "./components/AppTopBar/AppTopBar";
 import { Snowfall } from "./components/Snowfall/Snowfall";
 import { PuzzleListScreen } from "./screens/PuzzleListScreen/PuzzleListScreen";
-import { TimedPuzzleScreen } from "./screens/TimedPuzzleScreen/TimedPuzzleScreen";
+import { ChallengeScreen, TimedPuzzleScreen } from "./screens/TimedPuzzleScreen/TimedPuzzleScreen";
 import { PuzzleScreen } from "./screens/PuzzleScreen/PuzzleScreen";
 import "./styles/winter.css";
 
@@ -68,7 +68,7 @@ const ALL_IMAGES = [
 function AppRoutes() {
   useRestoreGame();
   const location = useLocation();
-  const hideAppTopBar = location.pathname === "/quick-play" || location.pathname.startsWith("/game/") || location.pathname.startsWith("/puzzles/");
+  const hideAppTopBar = location.pathname === "/quick-play" || location.pathname.startsWith("/game/") || location.pathname.startsWith("/puzzles/") || location.pathname.startsWith("/challenge/");
 
   return (
     <>
@@ -83,6 +83,7 @@ function AppRoutes() {
         <Route path="/game/:roomId" component={AppScreen} />
         <Route exact path="/analyze/:gameId" component={GameAnalysisScreen} />
         <Route exact path="/puzzles" component={PuzzleListScreen} />
+        <Route exact path="/challenge/:challengeId" component={ChallengeScreen} />
         <Route exact path="/puzzles/timed/:seconds" component={TimedPuzzleScreen} />
         <Route exact path="/puzzles/:puzzleId" component={PuzzleScreen} />
         <Route

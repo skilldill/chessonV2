@@ -75,7 +75,9 @@ sequenceDiagram
     participant SS as SignupSuccessScreen
 
     U->>FS: Вводит login, email, password
-    FS->>API: POST {login, email, password}
+    U->>FS: Отмечает согласие на обработку данных для регистрации
+    FS->>API: POST {login, email, password, signupConsent}
+    API->>API: Проверка явного согласия, версии и языка документа
     
     API->>API: Валидация данных
     API->>DB: Проверка уникальности login/email
@@ -84,7 +86,7 @@ sequenceDiagram
     alt Данные валидны и уникальны
         API->>API: hashPassword(password)
         API->>API: crypto.randomBytes(32) - токен верификации
-        API->>DB: Создать User (emailVerified: false)
+        API->>DB: Создать User с датой, версией и языком согласия (emailVerified: false)
         DB-->>API: User создан
         API->>Email: sendVerificationEmail(token)
         Email-->>API: Email отправлен
@@ -95,6 +97,12 @@ sequenceDiagram
         FS->>U: Показать ошибку
     end
 ```
+
+Поле `signupConsent` содержит `accepted: true`, `version` и `language` (`ru` или `en`). При отсутствии согласия или несовпадении версии API возвращает HTTP 400 с кодом `SIGNUP_CONSENT_REQUIRED` до поиска пользователя. Время принятия задаёт сервер. Для старых аккаунтов согласие автоматически не создаётся.
+
+В админке столбец **Signup consent** показывает `Recorded`, если согласие сохранено, и `No record`, если записи нет. Отсутствие записи не означает отказ. При наведении на `Recorded` видны дата, язык и версия документа.
+
+При изменении текста согласия обновите версию в `site/src/data/privacy.ts`, `api/utils/signupConsent.ts` и обоих файлах `src/constants/privacy.ts` клиентов. Согласованность версий проверяет `bun test api/test/signup-consent.test.ts`.
 
 ## Процесс верификации email
 

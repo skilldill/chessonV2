@@ -3,6 +3,7 @@ import { Elysia } from 'elysia';
 import mongoose, { Types } from 'mongoose';
 import { Puzzle } from '../models/Puzzle';
 import { PuzzleCompletion } from '../models/PuzzleCompletion';
+import { PuzzleChallenge } from '../models/PuzzleChallenge';
 import { User } from '../models/User';
 import { registerTimedPuzzles } from '../utils/timedPuzzles';
 
@@ -36,6 +37,11 @@ function prepare(previous = 1, rows = groups) {
 afterEach(() => mock.restore());
 
 describe('timed puzzles', () => {
+  test('a challenge requires a server-issued result, not a score or run id', async () => {
+    expect((await post('challenges', { score: 100, seconds: 30, runId: account })).status).toBe(400);
+    expect((await post('challenges', { receipt: 'invalid' }, '')).status).toBe(400);
+  });
+
   test('generates one ordered batch of 100 random published positions', async () => {
     const { aggregate } = prepare();
     const res = await post('start', { seconds: 10 });
@@ -182,7 +188,8 @@ describe('timed puzzles', () => {
 });
 
 const port = Number(process.env.GAME_PRIVACY_TEST_PORT);
-test.skipIf(!port || process.env.WITHOUT_MONGO === 'true')('MongoDB keeps independent timed records and normal puzzle history', async () => {
+const mongoTest = test.skipIf(!port || process.env.WITHOUT_MONGO === 'true');
+async function withPuzzles(check: () => Promise<void>) {
   const name = 'chesson_test_' + new Types.ObjectId();
   await mongoose.connect(`mongodb://127.0.0.1:${port}/${name}`, { serverSelectionTimeoutMS: 2000 });
   try {
@@ -196,6 +203,15 @@ test.skipIf(!port || process.env.WITHOUT_MONGO === 'true')('MongoDB keeps indepe
     };
     await Puzzle.insertMany([...groups.easy, ...groups.medium, ...groups.hard].map(({ id, difficulty }) =>
       ({ ...puzzle, sourceGameId: id, difficulty })));
+    await check();
+  } finally {
+    if (mongoose.connection.name === name) await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  }
+}
+
+mongoTest('MongoDB keeps independent timed records and normal puzzle history', () =>
+  withPuzzles(async () => {
     const now = Date.now();
     const clock = spyOn(Date, 'now').mockReturnValue(now);
     for (const [seconds, increment, count, best] of [
@@ -217,8 +233,64 @@ test.skipIf(!port || process.env.WITHOUT_MONGO === 'true')('MongoDB keeps indepe
     expect(await PuzzleCompletion.countDocuments({ difficulty: 'hard' })).toBe(1);
     await Puzzle.updateOne({ difficulty: 'hard' }, { $set: { isBlocked: true } });
     expect((await post('start', { seconds: 10 })).status).toBe(409);
-  } finally {
-    if (mongoose.connection.name === name) await mongoose.connection.dropDatabase();
-    await mongoose.disconnect();
-  }
-});
+  }));
+
+mongoTest('a verified challenge replays the original batch and expires in 30 days', () =>
+  withPuzzles(async () => {
+    const now = Date.now();
+    const clock = spyOn(Date, 'now').mockReturnValue(now);
+    // A guest may share a verified run even after spending time on the last board.
+    clock.mockReturnValue(now);
+    const settings = { seconds: 10, increment: 2, feedbackMs: 500 };
+    const original = await (await post('start', settings, '')).json();
+    clock.mockReturnValue(now + 15500);
+    const body = { runId: original.runId, answers: [{ clean: true, elapsedMs: 500, moves: [[4, 7, 4, 0]] }] };
+    const { receipt } = await (await post('finish', body, '')).json();
+    expect(typeof receipt).toBe('string');
+    expect((await (await post('finish', body, '')).json()).receipt).toBe(receipt);
+    expect(await PuzzleChallenge.countDocuments()).toBe(0);
+    const created = now + 90000;
+    clock.mockReturnValue(created);
+    expect((await post('challenges', { receipt, score: 99, increment: 10 }, '')).status).toBe(400);
+    const share = async () => {
+      const response = await post('challenges', { receipt }, '');
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const link = await share();
+    expect(link.id).toMatch(/^[a-zA-Z0-9_-]{16}$/);
+    const expires = created + 30 * 86400000;
+    expect(Date.parse(link.expiresAt)).toBe(expires);
+    clock.mockReturnValue(created + 1000);
+    expect(await share()).toEqual(link);
+    expect(await PuzzleChallenge.countDocuments()).toBe(1);
+    const stored = await PuzzleChallenge.findById(link.id).lean();
+    expect(Object.keys(stored!).sort()).toEqual(['_id', 'expiresAt', 'increment', 'puzzleIds', 'score', 'seconds']);
+    expect(stored!.puzzleIds.map(String)).toEqual(original.puzzles.map((p: { id: string }) => p.id));
+    await PuzzleChallenge.init();
+    const indexes = await PuzzleChallenge.collection.indexes();
+    expect(indexes.some(i => i.key.expiresAt === 1 && i.expireAfterSeconds === 0)).toBe(true);
+    const view = () => app.handle(new Request('http://localhost/api/puzzles/timed/challenges/' + link.id));
+    expect(await (await view()).json()).toEqual({
+      success: true, score: 1, seconds: 10, increment: 2, expiresAt: link.expiresAt,
+    });
+    const challenge = { ...settings, challengeId: link.id };
+    for (const change of [{ seconds: 20 }, { increment: 1 }, { feedbackMs: undefined }]) {
+      expect((await post('start', { ...challenge, ...change })).status).toBe(409);
+    }
+    for (const player of ['', account]) {
+      const replay = await (await post('start', challenge, player)).json();
+      expect(replay.runId).not.toBe(original.runId);
+      expect(replay.puzzles).toEqual(original.puzzles);
+    }
+    clock.mockReturnValue(expires - 1);
+    expect((await view()).status).toBe(200);
+    clock.mockReturnValue(expires);
+    expect((await view()).status).toBe(404);
+    expect((await post('start', challenge)).status).toBe(409);
+    clock.mockReturnValue(created + 2000);
+    await Puzzle.updateOne({ difficulty: 'hard' }, { $set: { isBlocked: true } });
+    expect((await view()).status).toBe(404);
+    expect((await post('start', challenge)).status).toBe(409);
+    expect((await post('challenges', { receipt }, '')).status).toBe(409);
+  }));
