@@ -44,7 +44,7 @@ for (const [path, lang] of [['index.html', 'ru'], ['en/index.html', 'en']]) {
     assert.equal(attr(puzzles, 'href'), 'https://game.chesson.me/puzzles');
     assert.equal(text(puzzles).trim(), lang === 'ru' ? 'Решать задачи' : 'Puzzles');
     assert.ok(!elements(hero, 'a').some(link => attr(link, 'href') === 'https://3d.chesson.me/'));
-    assert.ok(text(hero).includes('v2.7.0'));
+    assert.ok(text(hero).includes('v2.8.0'));
     const cards = sections[1];
     const entries = elements(cards, 'a').filter(link => attr(link, 'data-home-game-mode'));
     assert.deepEqual(entries.map(link => attr(link, 'data-home-game-mode')), ['friend', 'bot']);
@@ -129,7 +129,7 @@ for (const project of ['client', 'mobile']) {
       const botIndex = labels.findIndex(label => label.includes(bot));
       const quickIndex = labels.findIndex(label => label.includes(resources[lang].translation['room.quickPlay']));
       assert.ok(friendIndex >= 0 && botIndex > friendIndex && quickIndex > botIndex);
-      assert.ok(text(doc).includes('v2.7.0'));
+      assert.ok(text(doc).includes('v2.8.0'));
       assert.equal(attr(buttons[friendIndex], 'data-tone'), 'purple');
       assert.equal(attr(buttons[botIndex], 'data-tone'), 'rose');
       assert.equal(attr(buttons[quickIndex], 'data-tone'), 'blue');
@@ -147,19 +147,24 @@ for (const project of ['client', 'mobile']) {
       assert.ok(!links.some(link => attr(link, 'href') === 'https://3d.chesson.me/'));
       assert.ok(labels[friendIndex].includes(resources[lang].translation['home.createInvite']));
     });
-    test(`${project}/${lang}: increasing difficulty follows all puzzles`, () => {
+    test(`${project}/${lang}: four puzzle modes with separate timer and difficulty dialogs`, () => {
       const doc = render(PuzzleListScreen);
-      const [timed, ...buttons] = elements(doc, 'button').filter(button => attr(button, 'data-tone'));
-      assert.equal(text(timed).trim(), i18n.t('timed.title'));
-      assert.equal(attr(timed, 'aria-haspopup'), 'dialog');
-      const [dialog] = elements(doc, 'dialog');
+      const modes = elements(doc, 'section').find(node => attr(node, 'aria-labelledby') === 'modes-title');
+      const buttons = elements(modes, 'button');
+      const labels = ['timed.title', 'puzzles.mode.all', 'puzzles.mode.progressive', 'puzzles.mode.difficulty'];
+      assert.equal(buttons.length, labels.length);
+      buttons.forEach((button, i) => {
+        assert.ok(text(button).trim().startsWith(i18n.t(labels[i])));
+        assert.ok(attr(button, 'class').split(/\s+/).includes('winter-card'));
+      });
+      assert.deepEqual(buttons.map(button => attr(button, 'aria-haspopup')), ['dialog', undefined, undefined, 'dialog']);
+      const [dialog, difficulty] = elements(doc, 'dialog');
       const groups = elements(dialog, 'fieldset').map(group => elements(group, 'button'));
       assert.deepEqual(groups.map(group => group.map(button => parseInt(text(button), 10))), [[10, 20, 30], [0, 1, 2, 3, 5, 10]]);
       for (const group of groups) assert.deepEqual(group.filter(button => attr(button, 'aria-pressed') === 'true'), [group[0]]);
-      const labels = buttons.map(button => text(button).trim());
-      const modes = ['all', 'progressive', 'easy', 'medium', 'hard'];
-      assert.equal(labels.length, modes.length);
-      modes.forEach((mode, i) => assert.ok(labels[i].startsWith(i18n.t(`puzzles.mode.${mode}`))));
+      assert.equal(attr(difficulty, 'open'), undefined);
+      assert.deepEqual(elements(difficulty, 'button').map(button => text(button).trim()),
+        ['puzzles.mode.easy', 'puzzles.mode.medium', 'puzzles.mode.hard', 'common.cancel'].map(key => i18n.t(key)));
     });
     test(`${project}/${lang}: friend confirmation is specific without changing other time dialogs`, () => {
       const props = { isOpen: true, isCreating: false, timeMinutes: 10, incrementSeconds: 0, withAIhints: false, startPositionMode: 'default', customFEN: '', showAdvancedOptions: false };

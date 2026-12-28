@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { HomeModeCard, HomePrimaryCard } from "../../components/HomeCards/HomeCards";
 import { AppVersionCaption } from "../../components/AppVersionCaption/AppVersionCaption";
 import {
   BotDifficultyModal,
@@ -186,148 +186,6 @@ export const HomeDashboard = () => {
   );
 };
 
-type Tone = "purple" | "green" | "blue" | "yellow" | "rose";
-
-function HomePrimaryCard({
-  title,
-  subtitle,
-  icon,
-  badges,
-  tone = "purple",
-  onClick,
-  to,
-  actionLabel,
-  disabled,
-}: {
-  title: string;
-  subtitle: string;
-  icon: ReactNode;
-  badges: string[];
-  tone?: Tone;
-  onClick?: () => void;
-  to?: string;
-  actionLabel: string;
-  disabled?: boolean;
-}) {
-  const content = (
-    <>
-      <div className="relative flex h-full flex-col justify-between gap-6">
-        <div className="flex items-start gap-5">
-          <HomeIconBadge>{icon}</HomeIconBadge>
-          <div className="min-w-0">
-            <h2 className="text-2xl font-bold leading-tight text-white min-[1180px]:text-3xl">{title}</h2>
-            <p className="mt-3 text-base text-white/75">{subtitle}</p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              {badges.map((badge) => (
-                <HomeBadge key={badge}>{badge}</HomeBadge>
-              ))}
-            </div>
-          </div>
-        </div>
-        <span className="flex items-center justify-between gap-4 font-semibold">
-          {actionLabel}<ArrowIcon className="h-6 w-6 shrink-0 text-white/85 motion-safe:transition motion-safe:group-hover:translate-x-1" />
-        </span>
-      </div>
-    </>
-  );
-
-  const className = "winter-card group min-h-[230px] p-6 text-left motion-safe:transition motion-safe:active:scale-[0.995] disabled:cursor-not-allowed disabled:opacity-60";
-
-  if (to) {
-    return <Link to={to} className={className} data-tone={tone}>{content}</Link>;
-  }
-
-  return <button type="button" onClick={onClick} disabled={disabled} className={`cursor-pointer ${className}`} data-tone={tone}>{content}</button>;
-}
-
-function HomeModeCard({
-  title,
-  icon,
-  features,
-  badges,
-  featuredBadge,
-  opponentWaiting,
-  tone,
-  onClick,
-  to,
-  disabled,
-}: {
-  title: string;
-  icon: ReactNode;
-  features: string[];
-  badges: string[];
-  featuredBadge?: string;
-  opponentWaiting?: boolean;
-  tone: Tone;
-  onClick?: () => void;
-  to?: string;
-  disabled?: boolean;
-}) {
-  const content = (
-    <>
-      {featuredBadge ? (
-        <span className="labs-new-badge absolute right-4 top-4 rounded-full border border-fuchsia-300/50 bg-fuchsia-500 px-3 py-1 text-xs font-black uppercase tracking-[0.12em] text-white shadow-[0_0_24px_rgba(217,70,239,0.65)]">
-          {featuredBadge}
-        </span>
-      ) : null}
-      <HomeIconBadge>{icon}</HomeIconBadge>
-      <h2 className="mt-7 text-2xl font-bold text-white">{title}</h2>
-      <div className="mt-6 flex flex-col gap-3" aria-live={opponentWaiting !== undefined ? "polite" : undefined}>
-        {features.map((feature) => (
-          <div key={feature} className={`flex items-center gap-3 text-base ${opponentWaiting ? "font-semibold text-emerald-200" : "text-white/75"}`}>
-            <span className="winter-card-dot h-1.5 w-1.5 shrink-0 rounded-full" aria-hidden="true" />
-            <span>{feature}</span>
-          </div>
-        ))}
-      </div>
-      <div className="mt-auto flex items-end justify-between gap-4 pt-8">
-        <div className="flex flex-wrap gap-2">
-          {badges.map((badge) => (
-            <HomeBadge key={badge}>
-              {badge}
-            </HomeBadge>
-          ))}
-        </div>
-        <ArrowIcon className="h-7 w-7 shrink-0 text-white/85 motion-safe:transition motion-safe:group-hover:translate-x-1" />
-      </div>
-    </>
-  );
-
-  const className = `winter-card group flex min-h-[300px] flex-col p-7 text-left motion-safe:transition motion-safe:active:scale-[0.995] min-[900px]:min-h-[340px] ${featuredBadge ? "labs-featured-card" : ""} ${
-    disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
-  }`;
-
-  if (to) {
-    return (
-      <Link to={to} className={className} data-tone={tone}>
-        {content}
-      </Link>
-    );
-  }
-
-  return (
-    <button type="button" onClick={onClick} disabled={disabled} className={className} data-tone={tone} data-opponent-waiting={opponentWaiting}>
-      {content}
-    </button>
-  );
-}
-
-function HomeIconBadge({ children }: { children: ReactNode }) {
-  return (
-    <div className="winter-card-icon flex h-16 w-16 shrink-0 items-center justify-center rounded-full">
-      {children}
-    </div>
-  );
-}
-
-function HomeBadge({ children }: { children: ReactNode }) {
-  return (
-    <span className="winter-card-badge rounded-lg px-4 py-2 text-sm font-semibold">
-      {children}
-    </span>
-  );
-}
-
 function LightningIcon() {
   return (
     <svg className="h-9 w-9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -373,14 +231,6 @@ function PuzzleIcon() {
         strokeLinejoin="round"
         d="M14.25 6.087c0-.355.186-.676.401-.959.221-.29.349-.634.349-1.003 0-1.036-1.007-1.875-2.25-1.875s-2.25.84-2.25 1.875c0 .369.128.713.349 1.003.215.283.401.604.401.959v0a.64.64 0 0 1-.657.643 48.39 48.39 0 0 1-4.163-.3c.186 1.613.293 3.25.315 4.907a.656.656 0 0 1-.658.663v0c-.355 0-.676-.186-.959-.401a1.647 1.647 0 0 0-1.003-.349c-1.036 0-1.875 1.007-1.875 2.25s.84 2.25 1.875 2.25c.369 0 .713-.128 1.003-.349.283-.215.604-.401.959-.401v0c.31 0 .555.26.532.57a48.039 48.039 0 0 1-.642 5.056c1.518.19 3.058.309 4.616.354a.64.64 0 0 0 .657-.643v0c0-.355-.186-.676-.401-.959a1.647 1.647 0 0 1-.349-1.003c0-1.035 1.008-1.875 2.25-1.875 1.243 0 2.25.84 2.25 1.875 0 .369-.128.713-.349 1.003-.215.283-.4.604-.4.959v0c0 .333.277.599.61.58a48.1 48.1 0 0 0 5.427-.63 48.05 48.05 0 0 0 .582-4.717.532.532 0 0 0-.533-.57v0c-.355 0-.676.186-.959.401-.29.221-.634.349-1.003.349-1.035 0-1.875-1.007-1.875-2.25s.84-2.25 1.875-2.25c.37 0 .713.128 1.003.349.283.215.604.401.96.401v0a.656.656 0 0 0 .658-.663 48.422 48.422 0 0 0-.37-5.36c-1.886.342-3.81.574-5.766.689a.578.578 0 0 1-.61-.58v0Z"
       />
-    </svg>
-  );
-}
-
-function ArrowIcon({ className }: { className: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

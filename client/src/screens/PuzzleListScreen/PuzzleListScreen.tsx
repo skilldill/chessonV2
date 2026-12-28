@@ -1,16 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useHistory } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { HomePrimaryCard } from "../../components/HomeCards/HomeCards";
 import { PuzzleAccuracy } from "../../components/PuzzleAccuracy";
 import {
-  modes, timedDurations, timedIncrements, nextPuzzle, loadResults,
+  timedDurations, timedIncrements, nextPuzzle, loadResults,
   readTimedSettings, saveTimedSettings, type PuzzleMode,
 } from "../../utils/puzzleTraining";
 
-const tones = { timed: "blue", all: "purple", easy: "green", medium: "yellow", hard: "rose", progressive: "blue" };
+const levels = [
+  { mode: "easy", tone: "green" },
+  { mode: "medium", tone: "yellow" },
+  { mode: "hard", tone: "rose" },
+] as const;
 
-function ModeIcon({ mode }: { mode: PuzzleMode | "timed" }) {
+const dialogClass = "m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-white/15 bg-[#121217] text-white shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm";
+
+function ModeIcon({ mode }: { mode: PuzzleMode | "timed" | "difficulty" }) {
   const paths = {
+    difficulty: "M4 20v-6h3v6zM10.5 20V9h3v11zM17 20V4h3v16z",
     timed: "M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4",
     all: "M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 4.5-3.1m5-6C16 6.8 17 6 19 6h2m-3-3 3 3-3 3",
     easy: "M9 10a4 4 0 1 1 6 0M8 10h8v3H8zM9 13c0 3-1 4-3 5v3h12v-3c-2-1-3-2-3-5M6 18h12",
@@ -19,7 +27,7 @@ function ModeIcon({ mode }: { mode: PuzzleMode | "timed" }) {
     progressive: "M3 20h6v-5h6v-5h6M3 12l9-9M5 3h7v7",
   };
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" className="size-6" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" className="size-8" aria-hidden="true">
       <path d={paths[mode]} />
     </svg>
   );
@@ -46,6 +54,7 @@ export function PuzzleListScreen() {
   const { t } = useTranslation();
   const history = useHistory();
   const timeDialog = useRef<HTMLDialogElement>(null);
+  const difficultyDialog = useRef<HTMLDialogElement>(null);
   const [seconds, setSeconds] = useState<number>(timedDurations[0]);
   const [increment, setIncrement] = useState<number>(0);
   const [pending, setPending] = useState<PuzzleMode | null>(null);
@@ -62,6 +71,7 @@ export function PuzzleListScreen() {
   }, []);
 
   function openTimeDialog() {
+    setError("");
     const saved = readTimedSettings();
     setSeconds(saved.seconds);
     setIncrement(saved.increment);
@@ -86,46 +96,73 @@ export function PuzzleListScreen() {
 
   return (
     <main className="min-h-[calc(100dvh-77px)] bg-[#050507] text-white">
-      <div className="mx-auto max-w-[720px] px-4 py-3 sm:px-7 sm:py-9">
+      <div className="mx-auto max-w-[1120px] px-4 py-5 sm:px-6">
         <Link to="/main" className="inline-flex items-center gap-2 text-sm text-white/65 hover:text-white">
           <span aria-hidden="true">←</span> {t("puzzles.goHome")}
         </Link>
-        <h1 className="mt-2 mb-3 text-[26px] font-bold tracking-tight sm:mt-5 sm:mb-8 sm:text-4xl">{t("puzzles.puzzles")}</h1>
-        <div className="grid gap-4 sm:gap-6">
+        <h1 className="mt-2 mb-3 text-[26px] font-bold tracking-tight sm:mt-3 sm:mb-5 sm:text-4xl">{t("puzzles.puzzles")}</h1>
+        <div className="grid gap-4 sm:gap-5">
           {results ? <PuzzleAccuracy results={results} /> : (
             <div className="winter-card min-h-28 animate-pulse sm:min-h-36" data-tone="green" aria-busy />
           )}
-          <section aria-busy={pending !== null}>
-            <h2 className="mb-3 text-xl font-semibold sm:mb-4">{t("puzzles.chooseMode")}</h2>
-            <div className="grid gap-2 sm:gap-3">
-              {(["timed", ...modes] as const).map(mode => (
-                <button type="button" key={mode} data-tone={tones[mode]} disabled={pending !== null}
-                  aria-haspopup={mode === "timed" ? "dialog" : undefined}
-                  onClick={() => mode === "timed" ? openTimeDialog() : void start(mode)}
-                  className="winter-card group flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2 sm:gap-4 sm:py-3 text-left transition active:scale-[0.99] disabled:cursor-wait sm:min-h-20 sm:px-5">
-                  <span className="winter-card-icon grid size-10 shrink-0 place-items-center rounded-xl border sm:size-12">
-                    <ModeIcon mode={mode} />
-                  </span>
-                  <span className="grow">
-                    <span className="block text-base font-semibold sm:text-lg">{t(mode === "timed" ? "timed.title" : `puzzles.mode.${mode}`)}</span>
-                    {mode === "progressive" && <span className="block text-[13px] text-white/75 sm:text-sm">{t("puzzles.progression")}</span>}
-                  </span>
-                  {pending === mode ? (
-                    <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-white/30 border-t-white" role="status" aria-label={t("puzzles.pickingTitle")} />
-                  ) : (
-                    <svg className="size-5 shrink-0 text-white/65 transition group-hover:translate-x-1 group-hover:text-white" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  )}
-                </button>
-              ))}
+          <section aria-labelledby="modes-title" aria-busy={pending !== null}>
+            <h2 id="modes-title" className="sr-only">{t("puzzles.chooseMode")}</h2>
+            <div className="grid gap-5 min-[900px]:grid-cols-2">
+              <HomePrimaryCard
+                title={t("timed.title")}
+                subtitle={t("puzzles.timedDescription")}
+                tone="blue"
+                icon={<ModeIcon mode="timed" />}
+                badges={[timedDurations.map(value => t("profile.seconds", { count: value })).join(" · ")]}
+                actionLabel={t("puzzles.setTime")}
+                hasPopup="dialog"
+                disabled={pending !== null}
+                onClick={openTimeDialog}
+              />
+              <HomePrimaryCard
+                title={t("puzzles.mode.all")}
+                subtitle={t("puzzles.allDescription")}
+                tone="purple"
+                icon={<ModeIcon mode="all" />}
+                badges={[t("puzzles.hints")]}
+                actionLabel={t("puzzles.startTraining")}
+                disabled={pending !== null}
+                onClick={() => void start("all")}
+              />
+              <HomePrimaryCard
+                title={t("puzzles.mode.progressive")}
+                subtitle={t("puzzles.progression")}
+                tone="green"
+                icon={<ModeIcon mode="progressive" />}
+                badges={[t("puzzles.noTimer")]}
+                actionLabel={t("puzzles.startEasy")}
+                disabled={pending !== null}
+                onClick={() => void start("progressive")}
+              />
+              <HomePrimaryCard
+                title={t("puzzles.mode.difficulty")}
+                subtitle={t("puzzles.difficultyDescription")}
+                tone="yellow"
+                icon={<ModeIcon mode="difficulty" />}
+                badges={[t("puzzles.levels")]}
+                actionLabel={t("puzzles.selectDifficulty")}
+                hasPopup="dialog"
+                disabled={pending !== null}
+                onClick={() => { setError(""); difficultyDialog.current?.showModal(); }}
+              />
             </div>
+            {pending && (
+              <div role="status" className="fixed bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-xl border border-white/15 bg-[#121217] px-4 py-3 shadow-xl">
+                <span className="size-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                {t("puzzles.pickingTitle")}
+              </div>
+            )}
             {error && <p role="alert" className="mt-3 text-sm text-rose-300">{error}</p>}
           </section>
         </div>
       </div>
       <dialog ref={timeDialog} aria-labelledby="timed-title"
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-white/15 bg-[#121217] text-white shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+        className={dialogClass}
         onClick={event => { if (event.target === event.currentTarget) timeDialog.current?.close(); }}>
         <form className="space-y-5 p-5 sm:p-6" onSubmit={event => {
           event.preventDefault();
@@ -142,6 +179,29 @@ export function PuzzleListScreen() {
             <button type="submit" className="min-h-12 cursor-pointer rounded-xl bg-[#4F39F6] hover:bg-[#604df1]">{t("timed.start")}</button>
           </div>
         </form>
+      </dialog>
+      <dialog ref={difficultyDialog} aria-labelledby="difficulty-title" className={dialogClass}
+        onClick={event => { if (event.target === event.currentTarget) difficultyDialog.current?.close(); }}>
+        <div className="space-y-4 p-5 sm:p-6">
+          <h2 id="difficulty-title" className="text-center text-xl font-semibold">{t("puzzles.selectDifficulty")}</h2>
+          <div className="grid gap-3">
+            {levels.map(({ mode, tone }) => (
+              <button type="button" key={mode} data-tone={tone} disabled={pending !== null}
+                onClick={() => { difficultyDialog.current?.close(); void start(mode); }}
+                className="winter-card group flex min-h-16 cursor-pointer items-center gap-3 px-4 py-3 text-left font-semibold motion-safe:transition active:scale-[0.99]">
+                <span className="winter-card-icon grid size-11 shrink-0 place-items-center rounded-full">
+                  <ModeIcon mode={mode} />
+                </span>
+                {t(`puzzles.mode.${mode}`)}
+                <svg className="ml-auto size-5 text-white/75 motion-safe:transition group-hover:translate-x-1" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            ))}
+          </div>
+          <button type="button" className="min-h-12 w-full cursor-pointer rounded-xl border border-white/15 bg-white/10 font-semibold hover:bg-white/15"
+            onClick={() => difficultyDialog.current?.close()}>{t("common.cancel")}</button>
+        </div>
       </dialog>
     </main>
   );

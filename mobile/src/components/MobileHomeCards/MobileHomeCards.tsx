@@ -12,12 +12,13 @@ type MobilePrimaryFeatureButtonProps = {
   onClick?: () => void;
   to?: string;
   disabled?: boolean;
+  hasPopup?: "dialog";
   featuredBadge?: string;
   opponentWaiting?: boolean;
   actionLabel?: string;
 };
 
-export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon, onClick, to, disabled, featuredBadge, opponentWaiting, actionLabel }: MobilePrimaryFeatureButtonProps) {
+export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon, onClick, to, disabled, hasPopup, featuredBadge, opponentWaiting, actionLabel }: MobilePrimaryFeatureButtonProps) {
   const className = `winter-card group flex h-full min-h-[128px] w-full flex-col p-4 text-left text-white motion-safe:transition motion-safe:active:scale-[0.98] ${featuredBadge ? "labs-featured-card" : ""} ${
     disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
   }`;
@@ -54,7 +55,7 @@ export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon
     return <Link to={to} className={className} data-tone={tone}>{content}</Link>;
   }
 
-  return <button type="button" onClick={onClick} disabled={disabled} className={className} data-tone={tone} data-opponent-waiting={opponentWaiting}>{content}</button>;
+  return <button type="button" onClick={onClick} disabled={disabled} aria-haspopup={hasPopup} className={className} data-tone={tone} data-opponent-waiting={opponentWaiting}>{content}</button>;
 }
 
 export function MobileModeCard({
