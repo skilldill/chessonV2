@@ -44,7 +44,7 @@ for (const [path, lang] of [['index.html', 'ru'], ['en/index.html', 'en']]) {
     assert.equal(attr(puzzles, 'href'), 'https://game.chesson.me/puzzles');
     assert.equal(text(puzzles).trim(), lang === 'ru' ? 'Решать задачи' : 'Puzzles');
     assert.ok(!elements(hero, 'a').some(link => attr(link, 'href') === 'https://3d.chesson.me/'));
-    assert.ok(text(hero).includes('v2.8.0'));
+    assert.ok(text(hero).includes('v2.9.0'));
     const cards = sections[1];
     const entries = elements(cards, 'a').filter(link => attr(link, 'data-home-game-mode'));
     assert.deepEqual(entries.map(link => attr(link, 'data-home-game-mode')), ['friend', 'bot']);
@@ -129,7 +129,7 @@ for (const project of ['client', 'mobile']) {
       const botIndex = labels.findIndex(label => label.includes(bot));
       const quickIndex = labels.findIndex(label => label.includes(resources[lang].translation['room.quickPlay']));
       assert.ok(friendIndex >= 0 && botIndex > friendIndex && quickIndex > botIndex);
-      assert.ok(text(doc).includes('v2.8.0'));
+      assert.ok(text(doc).includes('v2.9.0'));
       assert.equal(attr(buttons[friendIndex], 'data-tone'), 'purple');
       assert.equal(attr(buttons[botIndex], 'data-tone'), 'rose');
       assert.equal(attr(buttons[quickIndex], 'data-tone'), 'blue');
