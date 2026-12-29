@@ -274,6 +274,8 @@ h1 {
   font-size: inherit;
 }
 
+.daily-game-count[data-game-type='running'],
+.daily-game-stack [data-game-type='running'],
 .daily-game-count[data-game-type='withBot'],
 .daily-game-count[data-game-type='selectedBot'],
 .daily-game-stack [data-game-type='selectedBot'],
@@ -288,11 +290,15 @@ h1 {
   color: #56b9e8;
 }
 
+.daily-game-count[data-game-type='done'],
+.daily-game-stack [data-game-type='done'],
 .daily-game-count[data-game-type='quickPlay'],
 .daily-game-stack [data-game-type='quickPlay'] {
   color: #6cdbbc;
 }
 
+.daily-game-count[data-game-type='failed'],
+.daily-game-stack [data-game-type='failed'],
 .daily-game-count[data-game-type='quickPlayBot'],
 .daily-game-stack [data-game-type='quickPlayBot'] {
   color: #ee9bc2;

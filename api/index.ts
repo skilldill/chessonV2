@@ -22,6 +22,7 @@ import { PuzzleCompletion } from './models/PuzzleCompletion';
 import { Tournament } from './models/Tournament';
 import { adminTournamentPagination, adminTournamentSummary, playedTournamentFilter } from './utils/adminTournaments';
 import { getDailyGameCounts, isStatsPeriod } from './utils/adminGameStats';
+import { getDailyAnalysisCounts } from './utils/adminAnalysisStats';
 import { getDailyPlayerCounts, getWeeklyPlayerRetention } from './utils/adminPlayerRetention';
 import { DAY, gameFinish, gameStats, gameTimeControl, localDays, puzzleStats } from './utils/profileStats';
 import { getDailyPuzzleCounts } from './utils/adminPuzzleStats';
@@ -3516,6 +3517,27 @@ app.get('/api/admin/stats/puzzles/daily', async ({ headers, query, set }) => {
     console.error('Admin daily puzzles stats error:', error);
     set.status = 500;
     return { success: false, error: 'Failed to get daily puzzles stats' };
+  }
+});
+
+app.get('/api/admin/stats/analyses/daily', async ({ headers, query, set }) => {
+  if (!hasAdminAccess(headers)) {
+    set.status = 401;
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  const { period = 'month' } = query;
+  if (!isStatsPeriod(period)) {
+    set.status = 400;
+    return { success: false, error: 'Invalid analysis stats period' };
+  }
+
+  try {
+    return { success: true, days: await getDailyAnalysisCounts(period) };
+  } catch (error) {
+    console.error('Admin daily analysis stats error:', error);
+    set.status = 500;
+    return { success: false, error: 'Failed to get daily analysis stats' };
   }
 });
 

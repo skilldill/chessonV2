@@ -486,6 +486,7 @@ function App() {
         {activeTab === 'overview' && <DailyChartSection kind="games" refreshKey={refreshKey} />}
         {activeTab === 'overview' && <DailyChartSection kind="players" refreshKey={refreshKey} />}
         {activeTab === 'overview' && <DailyChartSection kind="puzzles" refreshKey={refreshKey} />}
+        {activeTab === 'overview' && <DailyChartSection kind="analyses" refreshKey={refreshKey} />}
 
         {activeTab === 'analyses' && (
           <GameAnalysesSection

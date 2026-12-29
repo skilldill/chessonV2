@@ -158,4 +158,6 @@ const GameAnalysisSchema = new Schema<IGameAnalysis>(
   },
 );
 
+GameAnalysisSchema.index({ createdAt: 1, status: 1 });
+
 export const GameAnalysis = mongoose.model<IGameAnalysis>('GameAnalysis', GameAnalysisSchema);

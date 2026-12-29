@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { adminRequest, GAME_BASE_URL } from './api';
+import { DailyChartSection } from './DailyChartSection';
 
 type AdminAnalysis = {
   id: string;
@@ -42,6 +43,7 @@ export function GameAnalysesSection({ refreshKey, totalAnalyses, uniqueViewers }
           <h2>{uniqueViewers ?? '-'}</h2>
         </article>
       </section>
+      <DailyChartSection kind="analyses" refreshKey={refreshKey} />
       <section className="users-section" aria-labelledby="analyses-heading">
         <div className="users-toolbar">
           <div>

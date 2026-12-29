@@ -30,10 +30,17 @@ const gameBreakdowns = [
   { value: 'start', label: 'Started via' },
 ] as const;
 
+const analysisStatuses = [
+  { key: 'done', label: 'completed' },
+  { key: 'running', label: 'in progress' },
+  { key: 'failed', label: 'failed' },
+] as const;
+
 type GameType = (typeof gameTypes[number] | typeof gameStartTypes[number])['key'];
+type AnalysisStatus = typeof analysisStatuses[number]['key'];
 type GameBreakdown = typeof gameBreakdowns[number]['value'];
 type GameCounts = Partial<Record<GameType, number>>;
-type Day = { date: string; count: number; returned?: number; startedVia?: GameCounts } & GameCounts;
+type Day = { date: string; count: number; returned?: number; startedVia?: GameCounts } & GameCounts & Partial<Record<AnalysisStatus, number>>;
 
 const charts = {
   games: {
@@ -51,13 +58,19 @@ const charts = {
     hint: 'Recorded completions, including repeat solves. Moscow time (UTC+3).',
     unit: 'puzzle',
   },
+  analyses: {
+    title: 'Game analyses per day',
+    hint: 'Each game counts once, on the day of its first analysis request. Colors show current status. Moscow time (UTC+3).',
+    unit: 'analysis',
+  },
 } as const;
 
 const axisDateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const fullDateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
 const countFormat = new Intl.NumberFormat('en-GB');
 
-function getGameTypeCount(day: Day, type: GameType, breakdown: GameBreakdown) {
+function getSeriesCount(day: Day, type: GameType | AnalysisStatus, breakdown: GameBreakdown) {
+  if (type === 'done' || type === 'running' || type === 'failed') return day[type] ?? 0;
   const counts = breakdown === 'start' ? day.startedVia : day;
   return counts?.[type] ?? (type === 'unclassified' ? day.count : 0);
 }
@@ -74,21 +87,23 @@ function DailyChart({ days, unit, title, breakdown, onBreakdownChange }: {
   const selectedDay = days[selectedIndex];
   const selectedDate = fullDateFormat.format(new Date(selectedDay.date));
   const selectedCount = countFormat.format(selectedDay.count);
-  const countLabel = selectedDay.count === 1 ? unit : `${unit}s`;
+  const plural = unit === 'analysis' ? 'analyses' : `${unit}s`;
+  const countLabel = selectedDay.count === 1 ? unit : plural;
   const showGameBreakdown = unit === 'game';
+  const showStack = showGameBreakdown || unit === 'analysis';
   const showReturning = unit === 'player';
   const selectedReturning = countFormat.format(selectedDay.returned ?? 0);
-  const series = breakdown === 'start' ? gameStartTypes : gameTypes;
-  const selectedGameTypes = series.map(({ key, label }) => ({
+  const series = unit === 'analysis' ? analysisStatuses : breakdown === 'start' ? gameStartTypes : gameTypes;
+  const selectedSeries = series.map(({ key, label }) => ({
     key,
     label,
-    count: countFormat.format(getGameTypeCount(selectedDay, key, breakdown)),
+    count: countFormat.format(getSeriesCount(selectedDay, key, breakdown)),
   }));
   const selectedDayLabel = [
     selectedDate,
     showReturning ? `${selectedCount} total players` : `${selectedCount} ${countLabel}`,
     ...(showReturning ? [`${selectedReturning} returning`] : []),
-    ...(showGameBreakdown ? selectedGameTypes.map(({ count, label }) => `${count} ${label}`) : []),
+    ...(showStack ? selectedSeries.map(({ count, label }) => `${count} ${label}`) : []),
   ].join(', ');
   const peak = Math.max(...days.map(day => day.count));
   const tickCount = Math.min(4, Math.max(1, peak));
@@ -130,20 +145,20 @@ function DailyChart({ days, unit, title, breakdown, onBreakdownChange }: {
 
   return (
     <>
-      {showGameBreakdown && (
+      {showStack && (
         <div className="games-chart-period-total">
           <p className="games-chart-value">
             <strong>{countFormat.format(days.reduce((total, day) => total + day.count, 0))}</strong>
-            <span>Total games in period</span>
+            <span>Total {plural} in period</span>
           </p>
-          <div className="games-chart-periods" role="group" aria-label="Game breakdown">
+          {showGameBreakdown && <div className="games-chart-periods" role="group" aria-label="Game breakdown">
             {gameBreakdowns.map(({ value, label }) => (
               <button type="button" className={`tab${breakdown === value ? ' active' : ''}`} key={value}
                 aria-pressed={breakdown === value} onClick={() => onBreakdownChange(value)}>
                 {label}
               </button>
             ))}
-          </div>
+          </div>}
         </div>
       )}
       <div className="games-chart-selection">
@@ -161,9 +176,9 @@ function DailyChart({ days, unit, title, breakdown, onBreakdownChange }: {
           <button type="button" className="btn" aria-label="Next day" disabled={selectedIndex === lastIndex} onClick={() => stepSelectedDay(1)}>›</button>
         </div>
       </div>
-      {showGameBreakdown && (
+      {showStack && (
         <p className="games-chart-value daily-game-breakdown">
-          {selectedGameTypes.map(({ key, label, count }) => (
+          {selectedSeries.map(({ key, label, count }) => (
             <span className="daily-game-count" data-game-type={key} key={key}><strong>{count}</strong> {label}</span>
           ))}
         </p>
@@ -190,10 +205,10 @@ function DailyChart({ days, unit, title, breakdown, onBreakdownChange }: {
           </div>
           {days.map((day, index) => (
             <div className={`games-chart-day${index === selectedIndex ? ' selected' : ''}`} key={day.date} aria-hidden="true">
-              {showGameBreakdown ? (
+              {showStack ? (
                 <div className="daily-game-stack">
                   {series.map(({ key }) => (
-                    <span data-game-type={key} key={key} style={{ height: `${getGameTypeCount(day, key, breakdown) / ticks[0] * 100}%` }} />
+                    <span data-game-type={key} key={key} style={{ height: `${getSeriesCount(day, key, breakdown) / ticks[0] * 100}%` }} />
                   ))}
                 </div>
               ) : (
