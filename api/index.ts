@@ -34,6 +34,7 @@ import { createToken, verifyToken } from './utils/jwt';
 import { sendVerificationEmail, sendPasswordResetEmail, sendTestEmail } from './utils/email';
 import { chessBot, type BotDifficulty } from './src/modules/chess-bot';
 import { gameAnalysisService } from './src/modules/game-analysis/game-analysis.service';
+import { resolveRoomFen } from './src/modules/game-analysis/notation';
 import { isPuzzleSolutionPlayable } from './src/modules/puzzle-generator/puzzle-validator';
 import mongoose from 'mongoose';
 import crypto from 'crypto';
@@ -1843,9 +1844,8 @@ function checkThreefoldRepetition(room: Room): boolean {
     // Извлекаем текущую позицию (без счетчиков)
     const currentPosition = extractPositionFromFEN(room.gameState.currentFEN);
     
-    // Подсчитываем, сколько раз встречалась эта позиция в истории
-    // Текущая позиция уже добавлена в moveHistory как последний элемент
-    let repetitionCount = 0;
+    // moveHistory starts AFTER ply 1. Include the starting position as well.
+    let repetitionCount = extractPositionFromFEN(room.initialFEN) === currentPosition ? 1 : 0;
     
     // Проверяем все позиции в истории ходов (включая только что добавленную)
     for (const move of room.gameState.moveHistory) {
@@ -3004,8 +3004,8 @@ app.get('/api/auth/profile-stats', async ({ headers, query, set }) => {
   const reports = await GameAnalysis.find({ gameId: { $in: games.map(game => game.roomId) }, status: 'done' })
     .select('gameId result.counters.white.accuracy result.counters.black.accuracy').lean();
   const analyzed = new Map(reports.map(report => [report.gameId, {
-    white: report.result?.counters?.white?.accuracy,
-    black: report.result?.counters?.black?.accuracy,
+    white: report.result?.counters?.white?.accuracy ?? undefined,
+    black: report.result?.counters?.black?.accuracy ?? undefined,
   }]));
 
   return {
@@ -5357,6 +5357,7 @@ app.get('/api/analysis/:gameId', async ({ params, headers }) => {
       success: true,
       status: analysis?.status || 'running',
       progress: {
+        stage: analysis?.progressStage,
         current: analysis?.progressCurrent || 0,
         total: analysis?.progressTotal || 0,
       },
@@ -5388,6 +5389,7 @@ app.post('/api/analysis/:gameId/retry', async ({ params }) => {
       success: true,
       status: analysis?.status || 'running',
       progress: {
+        stage: analysis?.progressStage,
         current: analysis?.progressCurrent || 0,
         total: analysis?.progressTotal || 0,
       },
@@ -5406,6 +5408,13 @@ app.get('/api/analysis/:gameId/events', ({ params }) => {
   const { gameId } = params;
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;
+  let heartbeat: ReturnType<typeof setInterval>;
+
+  const cleanup = () => {
+    clearInterval(heartbeat);
+    unsubscribe?.();
+    unsubscribe = null;
+  };
 
   const stream = new ReadableStream({
     start(controller) {
@@ -5413,9 +5422,18 @@ app.get('/api/analysis/:gameId/events', ({ params }) => {
         controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
       };
 
+      // Analyses run in sequence. Keep queued clients connected between progress events.
+      heartbeat = setInterval(() => {
+        try {
+          controller.enqueue(encoder.encode(': keep-alive\n\n'));
+        } catch {
+          cleanup();
+        }
+      }, 5000);
       unsubscribe = gameAnalysisService.subscribe(gameId, {
         send,
         close: () => {
+          cleanup();
           try {
             controller.close();
           } catch {
@@ -5426,16 +5444,14 @@ app.get('/api/analysis/:gameId/events', ({ params }) => {
 
       send('connected', { gameId });
     },
-    cancel() {
-      unsubscribe?.();
-      unsubscribe = null;
-    },
+    cancel: cleanup,
   });
 
   return new Response(stream, {
     headers: {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
       Connection: 'keep-alive',
     },
   });
@@ -6021,6 +6037,17 @@ app.ws('/ws/room', {
               }
             } catch (error) {
               ws.send({ system: true, message: "Invalid move: server failed to resolve position" });
+              return;
+            }
+          } else if (room.gameMode !== "twoQueens") {
+            try {
+              // Keep the board widget's wire coordinates, but derive rights and clocks on the server.
+              resolvedMoveData = { ...moveDataFromClient, FEN: resolveRoomFen(previousFen, moveDataFromClient) };
+            } catch {
+              ws.send({
+                type: "reconnection", system: true, message: "Invalid move",
+                gameState: getRecipientGameState(room, senderUserId, false),
+              });
               return;
             }
           }

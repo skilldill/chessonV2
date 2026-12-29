@@ -1,193 +1,92 @@
-import type { AnalysisMoveData, FigureType } from './types';
+import { Chess, type Move, type Square } from 'chess.js';
+import type { AnalysisBestMove, AnalysisMoveData, FigureColor, Phase, Terminal } from './types';
 
-const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+type Coords = [number, number];
 
-const PIECE_LETTERS: Record<FigureType, string> = {
-  pawn: '',
-  knight: 'N',
-  bishop: 'B',
-  rook: 'R',
-  queen: 'Q',
-  king: 'K',
-};
-
-type FenPiece = {
-  color: 'white' | 'black';
-  type: FigureType;
-};
-
-export function getReadableAnalysisNotation(move: AnalysisMoveData, previousFen: string): string {
-  const castling = getCastlingNotation(move, previousFen);
-  if (castling) {
-    return castling;
-  }
-
-  const destination = coordsToSquare(move.to);
-  const capturedPiece = getPieceAt(previousFen, move.to);
-  const isCapture = Boolean(capturedPiece) || isLikelyEnPassant(move, previousFen);
-  const pieceLetter = PIECE_LETTERS[move.figure.type];
-  const promotion = getPromotionSuffix(move, previousFen);
-
-  if (move.figure.type === 'pawn') {
-    const originFile = FILES[move.from[0]] ?? '';
-    return `${isCapture ? `${originFile}x` : ''}${destination}${promotion}`;
-  }
-
-  return `${pieceLetter}${isCapture ? 'x' : ''}${destination}`;
+function square([x, y]: Coords): Square {
+  if (![x, y].every(n => Number.isInteger(n) && n >= 0 && n < 8)) throw new Error('Invalid square');
+  return (`${'abcdefgh'[x]}${8 - y}`) as Square;
 }
 
-export function getReadableUciNotation(uci: string, previousFen: string): string {
-  const from = squareToCoords(uci.slice(0, 2));
-  const to = squareToCoords(uci.slice(2, 4));
-  const movedPiece = getPieceAt(previousFen, from);
-
-  if (!movedPiece) {
-    return uci;
-  }
-
-  const promotionType = getPromotionType(uci[4]);
-
-  return getReadableAnalysisNotation(
-    {
-      FEN: previousFen,
-      from,
-      to,
-      figure: {
-        color: movedPiece.color,
-        type: promotionType ?? movedPiece.type,
-      },
-    },
-    previousFen,
-  );
+function coords(s: string): Coords {
+  return [s.charCodeAt(0) - 97, 8 - Number(s[1])];
 }
 
-export function uciToCoords(uci: string): { from: [number, number]; to: [number, number] } | null {
-  if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(uci)) {
-    return null;
+const promotions: Record<string, string> = { queen: 'q', rook: 'r', bishop: 'b', knight: 'n' };
+
+// Legacy room data may encode long castling as e1-b1/e8-b8 and a promotion
+// either as the promoted piece or as a pawn with its destination in the FEN.
+function play(board: Chess, move: AnalysisMoveData): Move {
+  const from = square(move.from);
+  let to = square(move.to);
+  const piece = board.get(from);
+  if (piece?.type === 'k' && from[0] === 'e' && to[0] === 'b' && from[1] === to[1]) {
+    to = ('c' + from[1]) as Square;
   }
-
-  return {
-    from: squareToCoords(uci.slice(0, 2)),
-    to: squareToCoords(uci.slice(2, 4)),
-  };
-}
-
-function getCastlingNotation(move: AnalysisMoveData, previousFen: string): string | null {
-  if (move.figure.type !== 'king') {
-    return null;
-  }
-
-  const castlingRights = previousFen.split(' ')[2] ?? '-';
-  const [fromX, fromY] = move.from;
-  const [toX, toY] = move.to;
-  const isWhite = move.figure.color === 'white';
-  const homeRank = isWhite ? 7 : 0;
-  const kingSideRight = isWhite ? 'K' : 'k';
-  const queenSideRight = isWhite ? 'Q' : 'q';
-
-  if (fromX !== 4 || fromY !== homeRank || toY !== homeRank) {
-    return null;
-  }
-
-  if (toX === 6 && castlingRights.includes(kingSideRight)) {
-    return '0-0';
-  }
-
-  if (toX === 2 && castlingRights.includes(queenSideRight)) {
-    return '0-0-0';
-  }
-
-  return null;
-}
-
-function getPromotionSuffix(move: AnalysisMoveData, previousFen: string): string {
-  const movedPieceBefore = getPieceAt(previousFen, move.from);
-  const wasPawn = movedPieceBefore?.type === 'pawn' || move.figure.type === 'pawn';
-  const reachesLastRank = move.to[1] === 0 || move.to[1] === 7;
-
-  if (!wasPawn || !reachesLastRank || move.figure.type === 'pawn') {
-    return '';
-  }
-
-  return `=${PIECE_LETTERS[move.figure.type]}`;
-}
-
-function isLikelyEnPassant(move: AnalysisMoveData, previousFen: string): boolean {
-  if (move.figure.type !== 'pawn') {
-    return false;
-  }
-
-  if (move.from[0] === move.to[0]) {
-    return false;
-  }
-
-  return !getPieceAt(previousFen, move.to);
-}
-
-function coordsToSquare(coords: [number, number]): string {
-  const [x, y] = coords;
-  const file = FILES[x] ?? 'a';
-  return `${file}${8 - y}`;
-}
-
-function squareToCoords(square: string): [number, number] {
-  const file = square.charCodeAt(0) - 'a'.charCodeAt(0);
-  const rank = Number.parseInt(square[1], 10);
-  return [file, 8 - rank];
-}
-
-function getPromotionType(letter?: string): FigureType | null {
-  const map: Record<string, FigureType> = {
-    q: 'queen',
-    r: 'rook',
-    b: 'bishop',
-    n: 'knight',
-  };
-
-  return letter ? map[letter.toLowerCase()] ?? null : null;
-}
-
-function getPieceAt(fen: string, coords: [number, number]): FenPiece | null {
-  const boardPart = fen.split(' ')[0];
-  const rows = boardPart.split('/');
-  const [targetX, targetY] = coords;
-  const row = rows[targetY];
-
-  if (!row) {
-    return null;
-  }
-
-  let x = 0;
-  for (const char of row) {
-    const digit = Number.parseInt(char, 10);
-    if (!Number.isNaN(digit)) {
-      x += digit;
-      continue;
+  let promotion;
+  if (piece?.type === 'p' && (to[1] === '1' || to[1] === '8')) {
+    promotion = promotions[move.figure.type];
+    if (!promotion) {
+      const row = move.FEN.split(' ')[0]?.split('/')[move.to[1]];
+      promotion = row?.replace(/[1-8]/g, n => '.'.repeat(Number(n)))[move.to[0]]?.toLowerCase();
     }
-
-    if (x === targetX) {
-      const typeMap: Record<string, FigureType> = {
-        p: 'pawn',
-        n: 'knight',
-        b: 'bishop',
-        r: 'rook',
-        q: 'queen',
-        k: 'king',
-      };
-
-      const type = typeMap[char.toLowerCase()];
-      if (!type) {
-        return null;
-      }
-
-      return {
-        color: char === char.toUpperCase() ? 'white' : 'black',
-        type,
-      };
-    }
-
-    x += 1;
   }
+  return board.move({ from, to, promotion });
+}
 
-  return null;
+export function resolveRoomFen(fen: string, move: AnalysisMoveData) {
+  return play(new Chess(fen), move).after;
+}
+
+export function bestMove(uci: string | undefined, fen: string): AnalysisBestMove | undefined {
+  if (!uci) return;
+  const board = new Chess(fen);
+  const move = board.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  return { uci, from: coords(move.from), to: coords(move.to), notation: move.san };
+}
+
+function phaseFor(fen: string, previous: Phase): Phase {
+  const ranks = fen.split(' ')[0].split('/');
+  const pieces = ranks.join('').match(/[nbrq]/gi)?.length ?? 0;
+  if (previous === 'endgame' || pieces <= 6) return 'endgame';
+  if (previous === 'middlegame' || pieces <= 10 ||
+      (ranks[0].match(/[a-z]/g)?.length ?? 0) < 4 ||
+      (ranks[7].match(/[A-Z]/g)?.length ?? 0) < 4) return 'middlegame';
+  return 'opening';
+}
+
+export type ReplayedMove = ReturnType<typeof replayGame>['moves'][number];
+
+export function replayGame(initialFEN: string, history: AnalysisMoveData[]) {
+  const board = new Chess(initialFEN);
+  const start = board.fen();
+  let phase: Phase = 'opening';
+  const moves = history.map((entry, index) => {
+    const moveNumber = board.moveNumber();
+    let m: Move;
+    try {
+      m = play(board, entry);
+    } catch {
+      // Only accept a historical fallback if a legal move reproduces the layout.
+      const layout = entry.FEN?.split(' ')[0];
+      const found = board.moves({ verbose: true }).find(candidate => candidate.after.split(' ')[0] === layout);
+      if (!found) throw new Error(`Cannot reconstruct move at ply ${index + 1}`);
+      m = board.move(found);
+    }
+    const color: FigureColor = m.color === 'w' ? 'white' : 'black';
+    phase = phaseFor(m.before, phase);
+    return {
+      moveNumber, color, phase, uci: m.lan, notation: m.san,
+      from: coords(m.from), to: coords(m.to), fenBefore: m.before, fenAfter: m.after,
+    };
+  });
+
+  let terminal: Terminal | undefined;
+  if (board.isCheckmate()) terminal = 'checkmate';
+  else if (board.isStalemate()) terminal = 'stalemate';
+  else if (board.isInsufficientMaterial()) terminal = 'insufficient';
+  else if (board.isThreefoldRepetition()) terminal = 'repetition';
+  else if (board.isDrawByFiftyMoves()) terminal = 'fiftyMoves';
+
+  return { initialFEN: start, moves, terminal };
 }

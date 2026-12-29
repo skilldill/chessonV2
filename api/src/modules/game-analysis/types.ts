@@ -1,6 +1,8 @@
 export type FigureColor = 'white' | 'black';
 export type FigureType = 'pawn' | 'bishop' | 'knight' | 'rook' | 'queen' | 'king';
 export type MoveQuality = 'excellent' | 'good' | 'normal' | 'bad' | 'blunder';
+export type Phase = 'opening' | 'middlegame' | 'endgame';
+export type Terminal = 'checkmate' | 'stalemate' | 'insufficient' | 'repetition' | 'fiftyMoves';
 
 export type AnalysisMoveData = {
   FEN: string;
@@ -17,6 +19,8 @@ export type EngineEvaluation = {
   mateIn?: number;
   bestMove?: string;
   depth?: number;
+  nodes?: number;
+  terminal?: Terminal;
 };
 
 export type EngineTopMove = {
@@ -38,14 +42,23 @@ export type AnalysisGraphPoint = {
   ply: number;
   moveNumber: number;
   score: number;
+  mateIn?: number;
+  winPercent: number;
+  nodes?: number;
+  depth?: number;
+  terminal?: Terminal;
+  phase?: Phase;
   quality?: MoveQuality;
 };
 
-export type AnalysisCounter = Record<'excellent' | 'good' | 'bad' | 'blunder', number>;
+export type AnalysisCounter = Record<MoveQuality, number>;
 
 export type AnalysisSideSummary = AnalysisCounter & {
-  accuracy: number;
-  averageLossCp: number;
+  accuracy: number | null;
+  averageLossCp: number | null;
+  phases: Partial<Record<Phase, number>>;
+  bestMoves: number;
+  missedMates: number;
   accuracyLabel: string;
 };
 
@@ -60,6 +73,13 @@ export type AnalyzedMove = {
   qualityDescription: string;
   beforeScore: number;
   afterScore: number;
+  beforeMateIn?: number;
+  afterMateIn?: number;
+  winLoss: number;
+  moveAccuracy: number;
+  isBest: boolean;
+  missedMate: boolean;
+  phase: Phase;
   lossCp: number;
   fenBefore: string;
   fenAfter: string;

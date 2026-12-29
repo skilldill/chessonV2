@@ -8,11 +8,13 @@ type Deferred<T> = {
 };
 
 type PendingEvaluation = Deferred<EngineEvaluationWithTopMoves> & {
-  result: Partial<EngineEvaluation>;
+  result?: EngineEvaluation;
+  multiPv: boolean;
   topMoves: Map<number, Partial<EngineTopMove>>;
 };
 
-type EngineEvaluationWithTopMoves = EngineEvaluation & {
+type EngineEvaluationWithTopMoves = {
+  evaluation?: EngineEvaluation;
   topMoves: Map<number, Partial<EngineTopMove>>;
 };
 
@@ -102,13 +104,18 @@ export class AnalysisEngine {
     });
   }
 
-  async evaluateFen(input: { fen: string; moveTimeMs?: number }): Promise<EngineEvaluation> {
+  async evaluateFen(input: {
+    fen: string; initialFEN?: string; moves?: string[]; nodes?: number; moveTimeMs?: number; newGame?: boolean;
+  }): Promise<EngineEvaluation> {
     return this.mutex.runExclusive(async () => {
       const fen = input.fen.trim();
       await this.ensureRunning();
+      if (input.newGame) await this.sendCommand('ucinewgame');
       await this.sendIsReady();
-      await this.sendCommand(`position fen ${fen}`);
-      const evaluation = await this.executeGo(input.moveTimeMs ?? DEFAULT_MOVE_TIME_MS);
+      const history = input.moves?.length ? ' moves ' + input.moves.join(' ') : '';
+      await this.sendCommand(`position fen ${input.initialFEN ?? fen}${history}`);
+      const { evaluation } = await this.executeGo(input.moveTimeMs ?? DEFAULT_MOVE_TIME_MS, input.nodes);
+      if (!evaluation) throw new Error('Stockfish returned no exact evaluation');
       const sideToMove = getSideToMove(fen);
 
       return {
@@ -135,7 +142,7 @@ export class AnalysisEngine {
       await this.sendCommand(`position fen ${fen}`);
 
       try {
-        const evaluation = await this.executeGo(input.moveTimeMs ?? DEFAULT_MOVE_TIME_MS);
+        const evaluation = await this.executeGo(input.moveTimeMs ?? DEFAULT_MOVE_TIME_MS, undefined, true);
         const sideToMove = getSideToMove(fen);
 
         return [...evaluation.topMoves.values()]
@@ -201,7 +208,7 @@ export class AnalysisEngine {
     await this.start();
   }
 
-  private executeGo(moveTimeMs: number): Promise<EngineEvaluationWithTopMoves> {
+  private executeGo(moveTimeMs: number, nodes?: number, multiPv = false): Promise<EngineEvaluationWithTopMoves> {
     if (this.pendingEvaluation) {
       return Promise.reject(new Error('Analysis engine is already evaluating a position'));
     }
@@ -222,12 +229,12 @@ export class AnalysisEngine {
         resolve,
         reject,
         timeout,
-        result: {},
+        multiPv,
         topMoves: new Map(),
       };
     });
 
-    this.safeWrite(`go movetime ${moveTimeMs}`);
+    this.safeWrite(`go ${nodes ? 'nodes ' + nodes + ' ' : ''}movetime ${moveTimeMs}`);
 
     return promise;
   }
@@ -313,60 +320,41 @@ export class AnalysisEngine {
     const pvMoveMatch = line.match(/\bpv\s+(\S+)/);
     const multiPv = multiPvMatch ? Number.parseInt(multiPvMatch[1], 10) : 1;
 
-    if (depthMatch) {
-      this.pendingEvaluation.result.depth = Number.parseInt(depthMatch[1], 10);
+    const score = line.match(/\bscore\s+(cp|mate)\s+(-?\d+)/);
+    if (!score) return;
+    const value = Number(score[2]);
+    const mateIn = score[1] === 'mate' ? value : undefined;
+    const scoreCp = mateIn === undefined ? value : mateIn > 0 ? MATE_SCORE_CP : -MATE_SCORE_CP;
+    const depth = depthMatch ? Number(depthMatch[1]) : undefined;
+    const nodes = line.match(/\bnodes\s+(\d+)/);
+    const uci = pvMoveMatch?.[1];
+
+    // Keep puzzle generation's MultiPV ranking independent of the single-PV review.
+    if (this.pendingEvaluation.multiPv && uci) {
+      this.pendingEvaluation.topMoves.set(multiPv, { uci, depth, scoreCp, mateIn, multipv: multiPv });
     }
 
-    const cpMatch = line.match(/\bscore\s+cp\s+(-?\d+)/);
-    if (cpMatch) {
-      this.pendingEvaluation.result.scoreCp = Number.parseInt(cpMatch[1], 10);
-    }
-
-    const mateMatch = line.match(/\bscore\s+mate\s+(-?\d+)/);
-    if (mateMatch) {
-      const mateIn = Number.parseInt(mateMatch[1], 10);
-      this.pendingEvaluation.result.mateIn = mateIn;
-      this.pendingEvaluation.result.scoreCp = mateIn > 0 ? MATE_SCORE_CP : -MATE_SCORE_CP;
-    }
-
-    if (pvMoveMatch && (cpMatch || mateMatch)) {
-      const existing = this.pendingEvaluation.topMoves.get(multiPv) ?? {};
-      const depth = depthMatch ? Number.parseInt(depthMatch[1], 10) : existing.depth;
-      const mateIn = mateMatch ? Number.parseInt(mateMatch[1], 10) : undefined;
-      const scoreCp = cpMatch
-        ? Number.parseInt(cpMatch[1], 10)
-        : mateIn !== undefined
-          ? mateIn > 0 ? MATE_SCORE_CP : -MATE_SCORE_CP
-          : existing.scoreCp;
-
-      this.pendingEvaluation.topMoves.set(multiPv, {
-        ...existing,
-        uci: pvMoveMatch[1],
-        depth,
-        scoreCp,
-        mateIn,
-        multipv: multiPv,
-      });
-    }
+    // Use a single completed search iteration. A later bound, currmove or
+    // depth-only line must never replace any part of the last exact PV.
+    if (multiPv !== 1 || /\b(lowerbound|upperbound)\b/.test(line)) return;
+    if (!uci && depth !== 0) return;
+    this.pendingEvaluation.result = {
+      scoreCp, mateIn, bestMove: uci, depth, nodes: nodes ? Number(nodes[1]) : undefined,
+    };
   }
 
   private parseBestMoveLine(line: string): void {
-    if (!this.pendingEvaluation) {
-      return;
-    }
-
     const request = this.pendingEvaluation;
+    if (!request) return;
     this.pendingEvaluation = null;
     clearTimeout(request.timeout);
 
-    const bestMove = line.match(/^bestmove\s+(\S+)/)?.[1];
-    request.resolve({
-      scoreCp: request.result.scoreCp ?? 0,
-      mateIn: request.result.mateIn,
-      bestMove: bestMove && bestMove !== '(none)' ? bestMove : undefined,
-      depth: request.result.depth,
-      topMoves: request.topMoves,
-    });
+    const terminal = /^bestmove\s+(\(none\)|0000)/.test(line);
+    if (!request.multiPv && !terminal && !request.result?.bestMove) {
+      request.reject(new Error('Stockfish returned no exact principal variation'));
+      return;
+    }
+    request.resolve({ evaluation: request.result, topMoves: request.topMoves });
   }
 
   private handleProcessFailure(error: Error): void {

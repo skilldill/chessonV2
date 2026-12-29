@@ -9,23 +9,17 @@ import { getChessboardConfig } from "../../components/ChessBoardConfigs/ChessBoa
 import { useAppearance } from "../../hooks/useAppearance";
 import { useCreateRoom } from "../../hooks/useCreateRoom";
 import { useGameAnalysis } from "../../hooks/useGameAnalysis";
-import type { AnalysisSideSummary, AnalyzedMove, MoveQuality } from "../../types/analysis";
+import { KeyMomentCard, MoveCell, PositionDetails, Statistics } from "./ReviewPanels";
+import type { AnalyzedMove, MoveQuality } from "../../types/analysis";
 
 const FILTERS: Array<{ value: MoveQuality | "all"; labelKey: string }> = [
   { value: "all", labelKey: "analysis.filter.all" },
   { value: "blunder", labelKey: "analysis.filter.blunder" },
   { value: "bad", labelKey: "analysis.filter.bad" },
+  { value: "normal", labelKey: "analysis.filter.normal" },
   { value: "good", labelKey: "analysis.filter.good" },
   { value: "excellent", labelKey: "analysis.filter.excellent" },
 ];
-
-const QUALITY_CLASSES: Record<MoveQuality, string> = {
-  excellent: "bg-emerald-500/16 text-emerald-200 border-emerald-400/25",
-  good: "bg-sky-500/16 text-sky-200 border-sky-400/25",
-  normal: "bg-white/8 text-white/55 border-white/10",
-  bad: "bg-amber-500/16 text-amber-200 border-amber-400/25",
-  blunder: "bg-red-500/16 text-red-200 border-red-400/25",
-};
 
 type BotPlayerColor = "white" | "black";
 
@@ -37,6 +31,7 @@ export function GameAnalysisScreen() {
   const chessboardConfig = getChessboardConfig(chessboardTheme);
   const { status, progress, analysis, error, retry } = useGameAnalysis(gameId);
   const { createRoom, isCreating, roomCreatingError } = useCreateRoom();
+  const [before, setBefore] = useState(false);
   const [selectedPly, setSelectedPly] = useState<number | null>(null);
   const [filter, setFilter] = useState<MoveQuality | "all">("all");
   const [viewport, setViewport] = useState(() => ({
@@ -124,12 +119,14 @@ export function GameAnalysisScreen() {
   };
 
   useEffect(() => {
-    if (!analysis || selectedPly !== null) {
-      return;
-    }
+    setSelectedPly(analysis?.summary.keyMomentPly ?? analysis?.moves.at(-1)?.ply ?? 0);
+    setBefore(analysis?.summary.keyMomentPly != null);
+  }, [analysis]);
 
-    setSelectedPly(analysis.summary.keyMomentPly ?? analysis.moves.at(-1)?.ply ?? 0);
-  }, [analysis, selectedPly]);
+  const selectMove = (ply: number, showBefore = false) => {
+    setSelectedPly(ply);
+    setBefore(showBefore);
+  };
 
   useEffect(() => {
     if (!analysis) {
@@ -142,9 +139,10 @@ export function GameAnalysisScreen() {
       }
 
       event.preventDefault();
+      setBefore(false);
       setSelectedPly((current) => {
         const maxPly = analysis.moves.length;
-        const currentPly = current ?? maxPly;
+        const currentPly = Math.max(0, (current ?? maxPly) - Number(before));
         return event.key === "ArrowLeft"
           ? Math.max(0, currentPly - 1)
           : Math.min(maxPly, currentPly + 1);
@@ -153,7 +151,7 @@ export function GameAnalysisScreen() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [analysis]);
+  }, [analysis, before]);
 
   useEffect(() => {
     const handleResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
@@ -165,16 +163,18 @@ export function GameAnalysisScreen() {
     () => analysis?.moves.find((move) => move.ply === selectedPly) ?? null,
     [analysis, selectedPly],
   );
-  const selectedFen = selectedMove?.fenAfter ?? analysis?.initialFEN;
-  const bestMoveArrow = selectedMove?.bestMove
-    ? [{ start: selectedMove.bestMove.from, end: selectedMove.bestMove.to }]
+  const selectedFen = selectedMove ? (before ? selectedMove.fenBefore : selectedMove.fenAfter) : analysis?.initialFEN;
+  const positionPly = selectedMove ? selectedMove.ply - Number(before) : 0;
+  const suggestion = selectedMove ? (before ? selectedMove.bestMove : selectedMove.nextBestMove) : analysis?.moves[0]?.bestMove;
+  const bestMoveArrow = suggestion?.uci
+    ? [{ start: suggestion.from, end: suggestion.to }]
     : [];
   const selectedMoveHighlight = selectedMove
     ? [selectedMove.from, selectedMove.to] as [[number, number], [number, number]]
     : undefined;
   const boardSize = Math.max(
-    36,
-    Math.floor(Math.min((viewport.width - 32) / 8, (viewport.height - 156) / 8, 56)),
+    28,
+    Math.floor(Math.min((viewport.width - 52) / 8, (viewport.height - 156) / 8, 56)),
   );
   const filteredMoves = useMemo(() => {
     if (!analysis) return [];
@@ -188,11 +188,10 @@ export function GameAnalysisScreen() {
   );
 
   const maxPly = analysis?.moves.length ?? 0;
-  const currentPly = selectedPly ?? 0;
-  const canGoPrevious = currentPly > 0;
-  const canGoNext = currentPly < maxPly;
-  const goToPreviousMove = () => setSelectedPly((current) => Math.max(0, (current ?? 0) - 1));
-  const goToNextMove = () => setSelectedPly((current) => Math.min(maxPly, (current ?? 0) + 1));
+  const canGoPrevious = positionPly > 0;
+  const canGoNext = positionPly < maxPly;
+  const goToPreviousMove = () => selectMove(Math.max(0, positionPly - 1));
+  const goToNextMove = () => selectMove(Math.min(maxPly, positionPly + 1));
 
   if (status === "loading" || status === "running" || status === "idle") {
     return (
@@ -203,7 +202,7 @@ export function GameAnalysisScreen() {
             <h1 className="text-xl font-semibold text-white">{t("analysis.title")}</h1>
             <p className="mt-2 text-sm text-white/60">
               {progress?.total
-                ? t("analysis.loadingProgress", { current: progress.current, total: progress.total })
+                ? t(progress.stage === "deep" ? "analysis.refining" : "analysis.loadingProgress", { current: progress.current, total: progress.total })
                 : t("analysis.loading")}
             </p>
           </div>
@@ -245,14 +244,12 @@ export function GameAnalysisScreen() {
   return (
     <AnalysisPageShell onGoHome={handleGoHome} onShareGame={handleShareGame} isShareCopied={isShareCopied}>
       <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4">
-        <section className="rounded-lg border border-white/10 bg-white/[0.04] p-3">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-white">{t("analysis.position")}</h2>
-            <div className="text-sm text-white/45">{t("analysis.bestMoveArrowHint")}</div>
-          </div>
+        <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+          <PositionDetails move={selectedMove} before={before} setBefore={setBefore} />
           {selectedFen && (
             <div className="mx-auto w-fit overflow-hidden rounded-md">
               <ChessBoard
+                key={selectedFen}
                 FEN={selectedFen}
                 onChange={() => {}}
                 onEndGame={() => {}}
@@ -298,26 +295,23 @@ export function GameAnalysisScreen() {
 
         <AnalysisEvaluationChart
           points={analysis.graph}
-          selectedPly={selectedPly}
-          onPointClick={(point) => setSelectedPly(point.ply)}
+          selectedPly={positionPly}
+          onPointClick={(point) => selectMove(point.ply)}
         />
 
         {keyMomentMove && (
           <KeyMomentCard
             move={keyMomentMove}
-            onClick={() => setSelectedPly(keyMomentMove.ply)}
+            onClick={() => selectMove(keyMomentMove.ply, true)}
           />
         )}
 
-        <div className="grid gap-3">
-          <CountersBlock title={t("analysis.white")} counters={analysis.counters.white} />
-          <CountersBlock title={t("analysis.black")} counters={analysis.counters.black} />
-        </div>
+        <Statistics counters={analysis.counters} />
 
-        <section className="rounded-lg border border-white/10 bg-white/[0.04] p-3">
+        <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
           <div className="mb-3 flex flex-col gap-3">
             <h2 className="text-base font-semibold text-white">{t("analysis.moveHistory")}</h2>
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className="flex flex-wrap gap-2 pb-1">
               {FILTERS.map((item) => (
                 <button
                   key={item.value}
@@ -343,7 +337,7 @@ export function GameAnalysisScreen() {
                 whiteMove={moveGroup.whiteMove}
                 blackMove={moveGroup.blackMove}
                 selectedPly={selectedPly}
-                onSelectMove={setSelectedPly}
+                onSelectMove={ply => selectMove(ply, ["blunder", "bad", "normal"].includes(analysis.moves[ply - 1].quality))}
               />
             ))}
           </div>
@@ -609,83 +603,6 @@ function CreateFromPositionModal({
   );
 }
 
-function KeyMomentCard({ move, onClick }: { move: AnalyzedMove; onClick: () => void }) {
-  const { t } = useTranslation();
-  const playedMove = `${formatMovePrefix(move)} ${move.notation}`;
-  const bestMove = move.bestMove?.notation ?? t("analysis.noBestMove");
-  const outcome = getKeyMomentOutcome(move.afterScore, t);
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="w-full rounded-lg border border-[#4F39F6]/40 bg-[#4F39F6]/20 p-3 text-left text-white transition active:scale-[0.99]"
-    >
-      <div className="text-sm font-semibold opacity-85">{t("analysis.turningPoint")}</div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Counter
-          label={t("analysis.playedMove")}
-          value={playedMove}
-          className="text-white text-base"
-          contentClassName="col-span-2"
-        />
-        <Counter
-          label={t("analysis.bestAlternative")}
-          value={bestMove}
-          className="text-white text-base"
-        />
-        <Counter
-          label={t("analysis.loss")}
-          value={t("analysis.lossCp", { lossCp: move.lossCp })}
-          className="text-white text-base"
-        />
-      </div>
-      <div className="mt-3 rounded-md border border-yellow-300/20 bg-yellow-950/30 px-3 py-2 text-sm text-yellow-50/90">
-        {outcome}
-      </div>
-    </button>
-  );
-}
-
-function CountersBlock({ title, counters }: { title: string; counters: AnalysisSideSummary }) {
-  const { t } = useTranslation();
-
-  return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.04] p-3">
-      <div className="mb-2 flex items-start justify-between gap-3">
-        <h2 className="text-sm font-semibold text-white/80">{title}</h2>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Counter label={t("analysis.accuracyPercent")} value={counters.accuracy} className="text-white" />
-        <Counter label={t("analysis.averageLossCp")} value={counters.averageLossCp} className="text-white" />
-        <Counter label={t("analysis.excellentMoves")} value={counters.excellent} className="text-emerald-200" />
-        <Counter label={t("analysis.goodMoves")} value={counters.good} className="text-sky-200" />
-        <Counter label={t("analysis.badMoves")} value={counters.bad} className="text-amber-200" />
-        <Counter label={t("analysis.blunders")} value={counters.blunder} className="text-red-200" />
-      </div>
-    </div>
-  );
-}
-
-function Counter({
-  label,
-  value,
-  className,
-  contentClassName = "",
-}: {
-  label: string;
-  value: number | string;
-  className: string;
-  contentClassName?: string;
-}) {
-  return (
-    <div className={`min-w-0 rounded-md bg-black/20 p-2.5 ${contentClassName}`}>
-      <div className="text-sm text-white/45">{label}</div>
-      <div className={`truncate text-2xl font-semibold ${className}`} title={String(value)}>{value}</div>
-    </div>
-  );
-}
-
 type MoveGroup = {
   moveNumber: number;
   whiteMove?: AnalyzedMove;
@@ -738,81 +655,4 @@ function MovePairRow({
       />
     </div>
   );
-}
-
-function MoveCell({ move, selected, onClick }: { move?: AnalyzedMove; selected: boolean; onClick: () => void }) {
-  const { t } = useTranslation();
-
-  if (!move) {
-    return <div className="min-h-[74px] rounded-md border border-transparent" />;
-  }
-
-  const qualityDescription = getQualityDescription(move, t);
-
-  return (
-    <button
-      type="button"
-      data-analysis-ply={move.ply}
-      onClick={onClick}
-      className={`min-w-0 rounded-md border p-2 text-left transition flex flex-col justify-start ${
-        selected ? "border-[#4F39F6] bg-[#4F39F6]/20" : "border-transparent bg-white/[0.03]"
-      }`}
-    >
-      <span className="block min-w-0 text-sm text-white">
-        <span className="text-[18px]">{move.notation}</span>
-        <span className="ml-2 text-sm text-white/35">{move.afterScore > 0 ? "+" : ""}{move.afterScore}</span>
-        <span className="mt-1 block truncate text-sm text-white/55" title={qualityDescription}>
-          {qualityDescription}
-        </span>
-        {move.bestMove && (
-          <span className="mt-1 block truncate text-sm text-emerald-100/75" title={t("analysis.bestMoveTitle", { move: move.bestMove.notation })}>
-            {t("analysis.bestMoveShort", { move: move.bestMove.notation })}
-          </span>
-        )}
-      </span>
-      {move.quality !== "normal" && (
-        <span className={`mt-2 inline-flex rounded border px-2 py-1 text-sm font-semibold max-w-min ${QUALITY_CLASSES[move.quality]}`}>
-          {t(`analysis.quality.${move.quality}`)}
-        </span>
-      )}
-    </button>
-  );
-}
-
-function formatMovePrefix(move: Pick<AnalyzedMove, "moveNumber" | "color">): string {
-  return move.color === "white" ? `${move.moveNumber}.` : `${move.moveNumber}...`;
-}
-
-function getQualityDescription(
-  move: AnalyzedMove,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): string {
-  if (move.lossCp > 0) {
-    return t(`analysis.qualityDescription.${move.quality}`, { lossCp: move.lossCp });
-  }
-
-  return t(`analysis.qualityDescription.${move.quality}.zero`);
-}
-
-function getKeyMomentOutcome(
-  afterScore: number,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): string {
-  if (afterScore <= -3) {
-    return t("analysis.outcome.blackDecisive");
-  }
-
-  if (afterScore >= 3) {
-    return t("analysis.outcome.whiteDecisive");
-  }
-
-  if (afterScore < 0) {
-    return t("analysis.outcome.blackBetter");
-  }
-
-  if (afterScore > 0) {
-    return t("analysis.outcome.whiteBetter");
-  }
-
-  return t("analysis.outcome.equal");
 }

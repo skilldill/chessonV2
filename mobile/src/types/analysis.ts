@@ -4,14 +4,24 @@ export type AnalysisEvaluationPoint = {
   ply: number;
   moveNumber: number;
   score: number;
+  winPercent?: number;
+  mateIn?: number;
+  depth?: number;
+  nodes?: number;
+  terminal?: "checkmate" | "stalemate" | "insufficient" | "repetition" | "fiftyMoves";
+  phase?: "opening" | "middlegame" | "endgame";
   quality?: MoveQuality;
 };
 
 export type AnalysisCounter = Record<"excellent" | "good" | "bad" | "blunder", number>;
 
 export type AnalysisSideSummary = AnalysisCounter & {
-  accuracy: number;
-  averageLossCp: number;
+  accuracy: number | null;
+  averageLossCp: number | null;
+  normal?: number;
+  bestMoves?: number;
+  missedMates?: number;
+  phases?: Partial<Record<"opening" | "middlegame" | "endgame", number>>;
   accuracyLabel: string;
 };
 
@@ -33,6 +43,12 @@ export type AnalyzedMove = {
   qualityDescription: string;
   beforeScore: number;
   afterScore: number;
+  beforeMateIn?: number;
+  afterMateIn?: number;
+  winLoss?: number;
+  moveAccuracy?: number;
+  isBest?: boolean;
+  missedMate?: boolean;
   lossCp: number;
   fenBefore: string;
   fenAfter: string;
@@ -61,6 +77,7 @@ export type GameAnalysisRecord = {
   status: "running" | "done" | "failed";
   progressCurrent: number;
   progressTotal: number;
+  progressStage?: "quick" | "deep";
   error?: string;
   result?: GameAnalysisResult;
 };

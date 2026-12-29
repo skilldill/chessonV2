@@ -7,6 +7,7 @@ type AnalysisStatus = "idle" | "loading" | "running" | "done" | "failed";
 type AnalysisProgress = {
   current: number;
   total: number;
+  stage?: "quick" | "deep";
 };
 
 type AnalysisResponse = {
@@ -59,6 +60,7 @@ export function useGameAnalysis(gameId: string | undefined): UseGameAnalysisResu
     setProgress({
       current: record.progressCurrent || 0,
       total: record.progressTotal || 0,
+      stage: record.progressStage,
     });
 
     if (record.status === "done" && record.result) {

@@ -1,3 +1,4 @@
+import type { GameAnalysisResult } from '../src/modules/game-analysis/types';
 import mongoose, { Schema, Document } from 'mongoose';
 
 export type AnalysisStatus = 'running' | 'done' | 'failed';
@@ -13,52 +14,8 @@ export interface IGameAnalysis extends Document {
   startedAt: Date;
   finishedAt?: Date;
   error?: string;
-  result?: {
-    initialFEN: string;
-    graph: Array<{
-      ply: number;
-      moveNumber: number;
-      score: number;
-      quality?: MoveQuality;
-    }>;
-    counters: {
-      white: Record<'excellent' | 'good' | 'bad' | 'blunder', number> & { accuracy?: number; averageLossCp?: number; accuracyLabel?: string };
-      black: Record<'excellent' | 'good' | 'bad' | 'blunder', number> & { accuracy?: number; averageLossCp?: number; accuracyLabel?: string };
-    };
-    moves: Array<{
-      ply: number;
-      moveNumber: number;
-      color: 'white' | 'black';
-      from: [number, number];
-      to: [number, number];
-      notation: string;
-      quality: MoveQuality;
-      qualityDescription: string;
-      beforeScore: number;
-      afterScore: number;
-      lossCp: number;
-      fenBefore: string;
-      fenAfter: string;
-      bestMove?: {
-        uci: string;
-        notation: string;
-        from: [number, number];
-        to: [number, number];
-      };
-      nextBestMove?: {
-        uci: string;
-        notation: string;
-        from: [number, number];
-        to: [number, number];
-      };
-    }>;
-    summary: {
-      text: string;
-      keyMomentPly?: number;
-      bestMovePly?: number;
-      bestMoveText?: string;
-    };
-  };
+  progressStage?: 'quick' | 'deep';
+  result?: GameAnalysisResult;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -67,12 +24,23 @@ const CounterSchema = new Schema(
   {
     excellent: { type: Number, required: true, default: 0 },
     good: { type: Number, required: true, default: 0 },
+    normal: { type: Number, default: 0 },
+    bestMoves: Number,
+    missedMates: Number,
+    phases: { opening: Number, middlegame: Number, endgame: Number },
     bad: { type: Number, required: true, default: 0 },
     blunder: { type: Number, required: true, default: 0 },
-    accuracy: { type: Number, required: false, default: 100 },
-    averageLossCp: { type: Number, required: false, default: 0 },
+    accuracy: Number,
+    averageLossCp: Number,
     accuracyLabel: { type: String, required: false, default: 'Отличная игра' },
   },
+  { _id: false },
+);
+
+// A terminal position has no recommendation. Inline array paths would
+// otherwise create { from: [], to: [] } even when the move is absent.
+const BestMoveSchema = new Schema(
+  { uci: String, notation: String, from: [Number], to: [Number] },
   { _id: false },
 );
 
@@ -101,6 +69,7 @@ const GameAnalysisSchema = new Schema<IGameAnalysis>(
       required: true,
       index: true,
     },
+    progressStage: String,
     progressCurrent: {
       type: Number,
       required: true,
@@ -126,6 +95,12 @@ const GameAnalysisSchema = new Schema<IGameAnalysis>(
           ply: Number,
           moveNumber: Number,
           score: Number,
+          winPercent: Number,
+          mateIn: Number,
+          depth: Number,
+          nodes: Number,
+          terminal: String,
+          phase: String,
           quality: {
             type: String,
             enum: ['excellent', 'good', 'normal', 'bad', 'blunder'],
@@ -157,20 +132,17 @@ const GameAnalysisSchema = new Schema<IGameAnalysis>(
           beforeScore: Number,
           afterScore: Number,
           lossCp: Number,
+          beforeMateIn: Number,
+          afterMateIn: Number,
+          winLoss: Number,
+          moveAccuracy: Number,
+          isBest: Boolean,
+          missedMate: Boolean,
+          phase: String,
           fenBefore: String,
           fenAfter: String,
-          bestMove: {
-            uci: String,
-            notation: String,
-            from: [Number],
-            to: [Number],
-          },
-          nextBestMove: {
-            uci: String,
-            notation: String,
-            from: [Number],
-            to: [Number],
-          },
+          bestMove: BestMoveSchema,
+          nextBestMove: BestMoveSchema,
         },
       ],
       summary: {
