@@ -78,7 +78,7 @@ export function Comparison({ solved, target }: { solved: number; target: number 
 }
 
 export function ShareChallenge({ receipt, reply }: { receipt: string; reply: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<"copied" | "manual" | "error">();
@@ -96,7 +96,11 @@ export function ShareChallenge({ receipt, reply }: { receipt: string; reply: boo
         });
         const data = await response.json();
         if (!response.ok || !data.success || !validId.test(data.id)) throw new Error();
-        url = new URL("/challenge/" + data.id, window.location.origin).href;
+        const invite = new URL("/challenge/" + data.id, window.location.origin);
+        // One production URL for both apps. The reverse proxy routes phones to mobile.
+        if (invite.hostname === "mobile.chesson.me") invite.hostname = "game.chesson.me";
+        if (i18n.resolvedLanguage === "en") invite.searchParams.set("lang", "en");
+        url = invite.href;
         setLink(url);
       }
       try {

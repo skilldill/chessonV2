@@ -4,6 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
+    <!--#if expr="$challenge_id" -->
+    <!--#include virtual="/_challenge_head/$challenge_id/$challenge_language" -->
+    <!--#else -->
     <title>Online Chess — play for free with friends</title>
     <meta
       name="description"
@@ -12,6 +15,7 @@
 
     <!-- Canonical -->
     <link rel="canonical" href="https://chesson.me/" />
+    <!--#endif -->
 
     <!-- Favicon & theme -->
     <link rel="icon" href="/favicon.svg" />

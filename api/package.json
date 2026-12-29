@@ -20,6 +20,8 @@
     "typescript": "^5.8.2"
   },
   "dependencies": {
+    "@expo-google-fonts/manrope": "0.4.1",
+    "@resvg/resvg-js": "2.6.2",
     "@types/uuid": "^11.0.0",
     "bcryptjs": "^2.4.3",
     "chess.js": "1.4.0",

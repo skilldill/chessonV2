@@ -4,6 +4,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import type { Types } from 'mongoose';
 import { PuzzleChallenge } from '../models/PuzzleChallenge';
 import { Puzzle } from '../models/Puzzle';
+import { previewHead } from './challengePreview';
 
 const lifetime = 30 * 24 * 60 * 60 * 1000;
 const audience = 'chesson-puzzle-challenge';
@@ -35,6 +36,28 @@ async function allAvailable(ids: (string | Types.ObjectId)[]) {
   return count === 100;
 }
 
+async function publicChallenge(id: string) {
+  const challenge = await findChallenge(id);
+  if (!challenge || !(await allAvailable(challenge.puzzleIds))) return null;
+  const { score, seconds, increment, expiresAt } = challenge;
+  return { score, seconds, increment, expiresAt };
+}
+
+async function previewImage(id: string, language: string | null, head = false) {
+  const result = await publicChallenge(id);
+  if (!result) return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+
+  // Keep the native renderer off the startup path of the game server.
+  const { challengeImage } = await import('./challengeImage');
+  const png = await challengeImage(result, language === 'en' ? 'en' : 'ru');
+  const ttl = Math.max(0, Math.floor((result.expiresAt.getTime() - Date.now()) / 1000));
+  return new Response(head ? null : new Uint8Array(png), { headers: {
+    'Content-Type': 'image/png',
+    'Content-Length': String(png.length),
+    'Cache-Control': 'public, max-age=' + ttl,
+  } });
+}
+
 export function registerPuzzleChallenges(app: Elysia) {
   app.post('/api/puzzles/timed/challenges', async ({ body, set }) => {
     set.headers['Cache-Control'] = 'no-store';
@@ -61,12 +84,24 @@ export function registerPuzzleChallenges(app: Elysia) {
 
   app.get('/api/puzzles/timed/challenges/:id', async ({ params, set }) => {
     set.headers['Cache-Control'] = 'no-store';
-    const challenge = await findChallenge(params.id);
-    if (!challenge || !(await allAvailable(challenge.puzzleIds))) {
+    const challenge = await publicChallenge(params.id);
+    if (!challenge) {
       set.status = 404;
       return { success: false, error: 'Challenge unavailable' };
     }
-    const { score, seconds, increment, expiresAt } = challenge;
-    return { success: true, score, seconds, increment, expiresAt };
+    return { success: true, ...challenge };
   }, { params: t.Object({ id: challengeId }) });
+
+  // Nginx inserts this fragment into the built SPA, before any JavaScript runs.
+  app.get('/api/puzzles/timed/challenges/:id/meta', async ({ params, query, set }) => {
+    set.headers['Cache-Control'] = 'no-store';
+    set.headers['Content-Type'] = 'text/plain; charset=utf-8';
+    return previewHead(params.id, query.lang === 'en' ? 'en' : 'ru', await publicChallenge(params.id));
+  }, { params: t.Object({ id: challengeId }) });
+
+  const imagePath = '/api/puzzles/timed/challenges/:id/preview.png';
+  app.get(imagePath, ({ params, query }) => previewImage(params.id, query.lang),
+    { params: t.Object({ id: challengeId }) });
+  app.head(imagePath, ({ params, query }) => previewImage(params.id, query.lang, true),
+    { params: t.Object({ id: challengeId }) });
 }

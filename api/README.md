@@ -25,3 +25,19 @@ Set `PUZZLE_CHALLENGE_SECRET` to a separate persistent random secret in the
 server environment to allow sharing a finished result across API restarts.
 By default the API generates a temporary key at startup. Already shared links
 work across restarts in either configuration.
+
+### Link previews
+
+The client and mobile nginx containers use server-side includes on
+`/challenge/:id` to insert Open Graph and Twitter metadata into the built
+HTML. They resolve `api:4000` on the Compose network. Direct Vite development
+servers serve the SPA without the metadata include. Rebuild `api`, `client` and
+`mobile` together. The outer proxy continues to handle device redirects.
+
+The default preview is Russian. English shares append `?lang=en`. Both
+`/api/puzzles/timed/challenges/:id/meta` and `/api/puzzles/timed/challenges/:id/preview.png`
+check the original expiry and puzzle availability. The API renders a 1200 × 630
+PNG using the bundled Manrope font and local copies of the game artwork under
+`api/assets/challenge/`. Update those copies if the client logo or magic knights
+change. The in-memory cache holds up to 32 renders by language, score and time
+control. No image or extra player data is written to MongoDB.

@@ -271,6 +271,26 @@ mongoTest('a verified challenge replays the original batch and expires in 30 day
     const indexes = await PuzzleChallenge.collection.indexes();
     expect(indexes.some(i => i.key.expiresAt === 1 && i.expireAfterSeconds === 0)).toBe(true);
     const view = () => app.handle(new Request('http://localhost/api/puzzles/timed/challenges/' + link.id));
+    const preview = (path: string, method = 'GET') => app.handle(
+      new Request(`http://localhost/api/puzzles/timed/challenges/${link.id}/${path}`, { method }),
+    );
+    const head = await (await preview('meta?score=88&increment=10')).text();
+    expect(head).toContain('1 шахматную задачу');
+    expect(head).toContain('за каждое решение +2 секунды');
+    expect(head).toContain(`https://game.chesson.me/api/api/puzzles/timed/challenges/${link.id}/preview.png`);
+    expect(head).not.toContain(stored!.puzzleIds[0]!.toString());
+    const english = await (await preview('meta?lang=en')).text();
+    expect(english).toContain('1 chess puzzle.');
+    expect(english).toContain('preview.png?lang=en');
+    const png = await preview('preview.png');
+    expect(png.headers.get('content-type')).toBe('image/png');
+    expect(png.headers.get('cache-control')).toBe('public, max-age=2591999');
+    const bytes = Buffer.from(await png.arrayBuffer());
+    expect(bytes.toString('hex', 0, 8)).toBe('89504e470d0a1a0a');
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1200, 630]);
+    const probe = await preview('preview.png', 'HEAD');
+    expect(probe.headers.get('content-length')).toBe(String(bytes.length));
+    expect(await probe.text()).toBe('');
     expect(await (await view()).json()).toEqual({
       success: true, score: 1, seconds: 10, increment: 2, expiresAt: link.expiresAt,
     });
@@ -287,10 +307,14 @@ mongoTest('a verified challenge replays the original batch and expires in 30 day
     expect((await view()).status).toBe(200);
     clock.mockReturnValue(expires);
     expect((await view()).status).toBe(404);
+    expect((await preview('preview.png')).status).toBe(404);
+    expect(await (await preview('meta')).text()).not.toContain('og:image');
     expect((await post('start', challenge)).status).toBe(409);
     clock.mockReturnValue(created + 2000);
     await Puzzle.updateOne({ difficulty: 'hard' }, { $set: { isBlocked: true } });
     expect((await view()).status).toBe(404);
+    expect((await preview('preview.png')).status).toBe(404);
+    expect(await (await preview('meta')).text()).toContain('Вызов недоступен');
     expect((await post('start', challenge)).status).toBe(409);
     expect((await post('challenges', { receipt }, '')).status).toBe(409);
   }));

@@ -2,7 +2,11 @@
 <html lang="en" style="color-scheme: dark;">
   <head>
     <meta charset="utf-8" />
+    <!--#if expr="$challenge_id" -->
+    <!--#include virtual="/_challenge_head/$challenge_id/$challenge_language" -->
+    <!--#else -->
     <title>ChessOn Me</title>
+    <!--#endif -->
     
     <base href="/" />
     
