@@ -11,6 +11,7 @@ const {
 	canonicalUrl,
 	ogImage,
 	locale,
+	siteName,
 	privacyDocument = false,
 } = Astro.props;
 
@@ -24,7 +25,7 @@ const webSiteSchema = {
 	"@context": "https://schema.org",
 	"@type": "WebSite",
 	"@id": websiteId,
-	name: "ChessOn",
+	name: siteName ?? "ChessOn",
 	url: siteUrl,
 	inLanguage: [lang],
 	publisher: { "@id": orgId },
@@ -34,7 +35,7 @@ const organizationSchema = {
 	"@context": "https://schema.org",
 	"@type": "Organization",
 	"@id": orgId,
-	name: "ChessOn",
+	name: siteName ?? "ChessOn",
 	url: siteUrl,
 	logo: `${siteUrl}favicon.png`,
 };
@@ -114,7 +115,7 @@ const breadcrumbSchema = {
 			property="og:image"
 			content={ogImage}
 		/>
-		<meta property="og:site_name" content="Chesson" />
+		<meta property="og:site_name" content={siteName ?? "Chesson"} />
 		<meta property="og:locale" content={locale} />
 
 		<!-- Twitter -->
