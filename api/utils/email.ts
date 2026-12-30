@@ -6,7 +6,7 @@ const transporter = nodemailer.createTransport({
   port: 587,
   secure: false, // STARTTLS
   auth: {
-    user: process.env.SMTP_USER, // notifications@chesson.me
+    user: process.env.SMTP_USER, // help@chesson.me
     pass: process.env.SMTP_PASS,
   },
   requireTLS: true,
@@ -113,11 +113,11 @@ export async function sendTestEmail(email: string): Promise<void> {
     to: email,
 
     // 👇 ВАЖНО
-    replyTo: "notifications@chesson.me",
+    replyTo: "help@chesson.me",
 
     headers: {
       // Сигнал почтовикам, что это легитимные уведомления
-      "List-Unsubscribe": "<mailto:notifications@chesson.me>",
+      "List-Unsubscribe": "<mailto:help@chesson.me>",
       "X-Mailer": "Chesson Mailer",
     },
 
