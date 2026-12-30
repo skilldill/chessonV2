@@ -56,7 +56,7 @@ const SignupScreen: React.FC = () => {
         credentials: "include",
         body: JSON.stringify({
           login, email, password,
-          signupConsent: { accepted, version: SIGNUP_CONSENT_VERSION, language },
+          signupConsent: { accepted, version: SIGNUP_CONSENT_VERSION, language: "ru" },
         }),
       });
       const data = await response.json();

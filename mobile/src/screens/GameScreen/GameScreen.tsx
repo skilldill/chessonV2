@@ -233,6 +233,13 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const opponentAvatarIndex = gameState.opponent?.avatar ? parseInt(gameState.opponent.avatar) : undefined;
   const opponentAvatar = opponentAvatarIndex ? MEM_AVATARS[opponentAvatarIndex] : MEM_AVATARS[0];
 
+  const resignControl = {
+    content: <img src={WhiteFlagPNG} alt={t('game.controls.resign')} height={18} width={18} />,
+    onClick: onSendResignation,
+    tooltip: t('game.controls.resign'),
+    approveText: t('game.confirm.resign'),
+  };
+
   const magicButtonControls = [
     {
       content: <img src={HandShakePNG} alt={t('game.controls.offerDraw')} height={18} width={18} />,
@@ -240,12 +247,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
       tooltip: t('game.controls.offerDraw'),
       withoutApprove: true,
     },
-    {
-      content: <img src={WhiteFlagPNG} alt={t('game.controls.resign')} height={18} width={18} />,
-      onClick: () => onSendResignation(),
-      tooltip: t('game.controls.resign'),
-      approveText: t('game.confirm.resign'),
-    },
+    resignControl,
     {
       content: <img src={CrossMarkRedPNG} alt={t('game.controls.quitGame')} height={18} width={18} />,
       onClick: () => handleQuitGame(),
@@ -266,8 +268,8 @@ const GameScreen: React.FC<GameScreenProps> = ({
       onClick: () => onSendRollbackPlayerMove(),
       tooltip: t('game.controls.rollbackAction'),
       withoutApprove: true,
-      approveText: t('game.confirm.resign')
     },
+    resignControl,
     {
       content: <img src={CrossMarkRedPNG} alt={t('game.controls.quitGame')} height={18} width={18} />,
       onClick: () => handleQuitGame(),
@@ -289,12 +291,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
       tooltip: t('game.controls.offerDraw'),
       withoutApprove: true,
     },
-    {
-      content: <img src={WhiteFlagPNG} alt={t('game.controls.resign')} height={18} width={18} />,
-      onClick: () => onSendResignation(),
-      tooltip: t('game.controls.resign'),
-      approveText: t('game.confirm.resign'),
-    },
+    resignControl,
     {
       content: <img src={CrossMarkRedPNG} alt={t('game.controls.quitGame')} height={18} width={18} />,
       onClick: () => handleQuitGame(),
@@ -310,12 +307,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
       tooltip: t('game.controls.offerDraw'),
       withoutApprove: true,
     },
-    {
-      content: <img src={WhiteFlagPNG} alt={t('game.controls.resign')} height={18} width={18} />,
-      onClick: () => onSendResignation(),
-      tooltip: t('game.controls.resign'),
-      approveText: t('game.confirm.resign'),
-    },
+    resignControl,
   ];
 
   const notActiveMagicButtonControls = [

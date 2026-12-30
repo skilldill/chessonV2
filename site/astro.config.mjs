@@ -8,8 +8,10 @@ import { BOT_GAME_RU_SLUGS, BOT_GAME_EN_SLUGS } from './src/data/botGame';
 import { getPageAlternates, localizedPages, SITE_URL } from './src/data/localizedRoutes';
 
 const legacyEnglishSlugs = ['online-chess-without-signup', ...BOT_GAME_EN_SLUGS];
+const privacySlugs = ['privacy-policy', 'signup-consent'];
 const redirects = Object.fromEntries([
   ...localizedPages.map(({ ru }) => [`/ru${ru.slice(0, -1)}`, ru]),
+  ...privacySlugs.flatMap(slug => ['ru', 'en'].map(lang => [`/${lang}/${slug}`, `/${slug}/`])),
   ...legacyEnglishSlugs.map((slug) => [`/${slug}`, `/en/${slug}/`]),
 ]);
 const nonCanonicalPaths = new Set([

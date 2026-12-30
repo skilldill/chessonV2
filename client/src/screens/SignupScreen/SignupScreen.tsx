@@ -63,7 +63,7 @@ export const SignupScreen = () => {
         credentials: "include",
         body: JSON.stringify({
           login, email, password,
-          signupConsent: { accepted, version: SIGNUP_CONSENT_VERSION, language },
+          signupConsent: { accepted, version: SIGNUP_CONSENT_VERSION, language: "ru" },
         }),
       });
 

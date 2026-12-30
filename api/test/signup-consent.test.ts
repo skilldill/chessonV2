@@ -12,6 +12,13 @@ describe('signup consent', () => {
     for (const version of [desktop, mobile, site]) expect(version).toBe(valid.version);
   });
 
+  it('preserves historical English records but only accepts the Russian document for new signups', () => {
+    const historical = { language: 'en', version: '2026-12-23', acceptedAt: new Date('2026-12-24') } as const;
+    expect(User.hydrate({ signupConsent: historical }).toObject().signupConsent).toEqual(historical);
+    expect(recordSignupConsent({ ...historical, accepted: true })).toBeNull();
+    expect(recordSignupConsent({ ...valid, language: 'en' })).toBeNull();
+  });
+
   it('requires an explicit choice, the current version and a supported language', () => {
     for (const request of [
       undefined, null, true, [], {}, { ...valid, version: 'old' }, { ...valid, language: 'de' },
@@ -21,12 +28,10 @@ describe('signup consent', () => {
 
   it('stores the server timestamp and revision without trusting extra client data', () => {
     const start = Date.now();
-    for (const language of ['ru', 'en'] as const) {
-      const signupConsent = recordSignupConsent({ ...valid, language, acceptedAt: 0, ip: 'unused' });
-      const account = new User({ signupConsent });
-      expect(account.signupConsent?.acceptedAt.getTime()).toBeGreaterThanOrEqual(start);
-      expect(account.toObject().signupConsent).toEqual({ language, version: valid.version, acceptedAt: signupConsent!.acceptedAt });
-    }
+    const signupConsent = recordSignupConsent({ ...valid, acceptedAt: 0, ip: 'unused' });
+    const account = new User({ signupConsent });
+    expect(account.signupConsent?.acceptedAt.getTime()).toBeGreaterThanOrEqual(start);
+    expect(account.toObject().signupConsent).toEqual({ language: 'ru', version: valid.version, acceptedAt: signupConsent!.acceptedAt });
   });
 
   it('does not imply consent for existing accounts', () => {
