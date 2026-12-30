@@ -168,19 +168,36 @@ describe('Stockfish UCI responses', () => {
   });
 });
 
-test('two-pass analysis sends the entire history and reuses shared positions', async () => {
+test('a complete preview precedes the full review and shared positions are refined only once', async () => {
   const calls: Array<Parameters<AnalysisEngine['evaluateFen']>[0]> = [];
   const input = game('f3 e5 g4 Qh4#');
   const results: EngineEvaluation[] = [
     { scoreCp: 30, bestMove: 'e2e4' }, { scoreCp: -80, bestMove: 'e7e5' },
     { scoreCp: -80, bestMove: 'e2e4' }, { scoreCp: -10000, mateIn: -1, bestMove: 'd8h4' },
   ];
+  const stages: string[] = [];
   const report = await reviewGame({ async evaluateFen(request) {
     calls.push(request);
+    if (request.nodes === reviewLimits.preview.nodes) return { scoreCp: 0 };
     return results[request.moves!.length];
-  } }, input, async () => {});
+  } }, input, async (current, total, stage, preview) => {
+    if (current === 0) stages.push(stage);
+    if (!preview) return;
+    expect(calls).toHaveLength(4);
+    expect([stage, current, total]).toEqual(['quick', 0, 5]);
+    expect(preview.graph).toHaveLength(5);
+    expect(preview.moves.map(m => m.notation)).toEqual(['f3', 'e5', 'g4', 'Qh4#']);
+    expect(preview.graph[0].score).toBe(0);
+    expect(preview.graph[4].terminal).toBe('checkmate');
+    stages.push('published');
+  });
+  expect(stages).toEqual(['preview', 'quick', 'published', 'deep']);
   expect(calls[3].moves).toEqual(['f2f3', 'e7e5', 'g2g4']);
-  expect(calls.map(c => c.nodes)).toEqual([...Array(4).fill(reviewLimits.quick.nodes), ...Array(4).fill(reviewLimits.deep.nodes)]);
+  expect(calls.map(c => c.nodes)).toEqual(
+    [reviewLimits.preview, reviewLimits.quick, reviewLimits.deep].flatMap(limit => Array(4).fill(limit.nodes)),
+  );
+  expect(calls.filter(c => c.newGame)).toHaveLength(2);
+  expect(report.graph[0].score).toBe(0.3);
   expect(report.summary.keyMomentPly).toBe(3);
   expect(report.graph[4]).toMatchObject({ terminal: 'checkmate', mateIn: 0 });
   expect(report.moves[3].notation).toBe('Qh4#');
@@ -189,14 +206,29 @@ test('two-pass analysis sends the entire history and reuses shared positions', a
   expect(report.counters.black.phases.opening).toBe(100);
 });
 
-test('a quiet one-ply game uses only the quick pass and no score for Black', async () => {
+test('a quiet one-ply game skips deep review and has no score for Black', async () => {
   let calls = 0;
   const report = await reviewGame({ async evaluateFen(request) {
     calls++;
     return { scoreCp: 30, bestMove: request.moves?.length ? 'c7c5' : 'e2e4' };
   } }, game('e4'), async () => {});
-  expect(calls).toBe(2);
+  expect(calls).toBe(4);
   expect(report.counters.white.accuracy).toBe(100);
   expect(report.counters.black.accuracy).toBeNull();
   expect(report.counters.black.averageLossCp).toBeNull();
+});
+
+test('a failed short search cannot publish a partial report or block the full analysis', async () => {
+  let previews = 0;
+  const report = await reviewGame({ async evaluateFen(request) {
+    if (request.nodes === reviewLimits.preview.nodes && request.moves?.length) {
+      throw new Error('Stockfish returned no exact principal variation');
+    }
+    return { scoreCp: 30, bestMove: request.moves?.length ? 'c7c5' : 'e2e4' };
+  } }, game('e4'), async (_, __, ___, preview) => {
+    if (preview) previews++;
+  });
+  expect(previews).toBe(0);
+  expect(report.moves[0].notation).toBe('e4');
+  expect(report.graph).toHaveLength(2);
 });

@@ -1,16 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useHistory, useParams } from "react-router-dom";
-import { ChessBoard } from "react-chessboard-ui";
+import { AnalysisBoard } from "./AnalysisBoard";
 import { AnalysisEvaluationChart } from "../../components/AnalysisEvaluationChart/AnalysisEvaluationChart";
-import { getChessboardConfig } from "../../components/ChessBoardConfigs/ChessBoardConfigs";
-import { useAppearance } from "../../hooks/useAppearance";
 import { useCreateRoom } from "../../hooks/useCreateRoom";
 import { useGameAnalysis } from "../../hooks/useGameAnalysis";
 import { useScreenSize } from "../../hooks/useScreenSize";
-import { KeyMomentCard, MoveCell, PositionDetails, Statistics } from "./ReviewPanels";
-import type { AnalyzedMove, MoveQuality } from "../../types/analysis";
+import { RefinementStatus, KeyMomentCard, MoveCell, PositionDetails, Statistics } from "./ReviewPanels";
+import type { AnalyzedMove, GameAnalysisResult, MoveQuality } from "../../types/analysis";
 import type { BotDifficulty, BotPlayerColor } from "../../components/BotDifficultyModal/BotDifficultyModal";
 
 const FILTERS: Array<{ value: MoveQuality | "all"; labelKey: string }> = [
@@ -23,16 +21,79 @@ const FILTERS: Array<{ value: MoveQuality | "all"; labelKey: string }> = [
 ];
 
 export function GameAnalysisScreen() {
-  const { t } = useTranslation();
   const { gameId } = useParams<{ gameId: string }>();
+  return <AnalysisPage key={gameId} gameId={gameId} />;
+}
+
+function AnalysisPage({ gameId }: { gameId: string }) {
+  const { t } = useTranslation();
+  const { status, progress, analysis, error, retry } = useGameAnalysis(gameId);
+
+  useEffect(() => {
+    localStorage.removeItem("gameData");
+  }, []);
+
+  if (!analysis && status !== "failed") {
+    return (
+      <AnalysisPageShell>
+        <div className="mx-auto flex min-h-[70vh] w-full max-w-xl flex-col items-center justify-center gap-5 text-center">
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#4F39F6] border-t-transparent" />
+          <div>
+            <h1 className="text-xl font-semibold text-white">{t("analysis.title")}</h1>
+            <p className="mt-2 text-sm text-white/60">
+              {progress?.total
+                ? t(progress.stage === "deep" ? "analysis.refining" : "analysis.loadingProgress", { current: progress.current, total: progress.total })
+                : t("analysis.loading")}
+            </p>
+          </div>
+          <div className="h-2 w-full max-w-sm overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-[#4F39F6] transition-all duration-300"
+              style={{
+                width: progress?.total ? `${Math.round((progress.current / progress.total) * 100)}%` : "12%",
+              }}
+            />
+          </div>
+        </div>
+      </AnalysisPageShell>
+    );
+  }
+
+  if (!analysis) {
+    return (
+      <AnalysisPageShell>
+        <div className="mx-auto flex min-h-[70vh] w-full max-w-xl flex-col items-center justify-center gap-4 text-center">
+          <h1 className="text-xl font-semibold text-white">{t("analysis.failedTitle")}</h1>
+          <p className="text-sm text-white/60">{error || t("analysis.failedText")}</p>
+          <button
+            type="button"
+            onClick={retry}
+            className="rounded-md bg-[#4F39F6] px-5 py-3 text-sm font-semibold text-white transition active:scale-95"
+          >
+            {t("analysis.retry")}
+          </button>
+        </div>
+      </AnalysisPageShell>
+    );
+  }
+
+  return (
+    <AnalysisPageShell>
+      <div className="mx-auto mb-3 w-full max-w-[1500px]">
+        <RefinementStatus status={status} progress={progress} retry={retry} />
+      </div>
+      <AnalysisReport analysis={analysis} />
+    </AnalysisPageShell>
+  );
+}
+
+const AnalysisReport = memo(function AnalysisReport({ analysis }: { analysis: GameAnalysisResult }) {
+  const { t } = useTranslation();
   const history = useHistory();
   const screenSize = useScreenSize();
-  const { chessboardTheme } = useAppearance();
-  const chessboardConfig = getChessboardConfig(chessboardTheme);
-  const { status, progress, analysis, error, retry } = useGameAnalysis(gameId);
   const { createRoom, isCreating, roomCreatingError } = useCreateRoom();
-  const [before, setBefore] = useState(false);
-  const [selectedPly, setSelectedPly] = useState<number | null>(null);
+  const [before, setBefore] = useState(analysis.summary.keyMomentPly != null);
+  const [selectedPly, setSelectedPly] = useState(analysis.summary.keyMomentPly ?? analysis.moves.length);
   const [filter, setFilter] = useState<MoveQuality | "all">("all");
   const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
   const [isCreateFromPositionOpen, setIsCreateFromPositionOpen] = useState(false);
@@ -41,10 +102,6 @@ export function GameAnalysisScreen() {
   const [botPlayerColor, setBotPlayerColor] = useState<BotPlayerColor>("white");
   const [friendLinkStatus, setFriendLinkStatus] = useState<"idle" | "copied" | "failed">("idle");
   const historyListRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    localStorage.removeItem("gameData");
-  }, []);
 
   const handleOpenCreateFromPosition = () => {
     setFriendLinkStatus("idle");
@@ -96,21 +153,12 @@ export function GameAnalysisScreen() {
     }
   };
 
-  useEffect(() => {
-    setSelectedPly(analysis?.summary.keyMomentPly ?? analysis?.moves.at(-1)?.ply ?? 0);
-    setBefore(analysis?.summary.keyMomentPly != null);
-  }, [analysis]);
-
   const selectMove = (ply: number, showBefore = false) => {
     setSelectedPly(ply);
     setBefore(showBefore);
   };
 
   useEffect(() => {
-    if (!analysis) {
-      return;
-    }
-
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
       if (target instanceof HTMLElement) {
@@ -128,7 +176,7 @@ export function GameAnalysisScreen() {
       setBefore(false);
       setSelectedPly((current) => {
         const maxPly = analysis.moves.length;
-        const currentPly = Math.max(0, (current ?? maxPly) - Number(before));
+        const currentPly = Math.max(0, current - Number(before));
         return event.key === "ArrowLeft"
           ? Math.max(0, currentPly - 1)
           : Math.min(maxPly, currentPly + 1);
@@ -145,40 +193,25 @@ export function GameAnalysisScreen() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  const selectedMove = useMemo(
-    () => analysis?.moves.find((move) => move.ply === selectedPly) ?? null,
-    [analysis, selectedPly],
-  );
-  const selectedFen = selectedMove ? (before ? selectedMove.fenBefore : selectedMove.fenAfter) : analysis?.initialFEN;
+  const selectedMove = analysis.moves[selectedPly - 1] ?? null;
+  const selectedFen = selectedMove ? (before ? selectedMove.fenBefore : selectedMove.fenAfter) : analysis.initialFEN;
   const positionPly = selectedMove ? selectedMove.ply - Number(before) : 0;
-  const suggestion = selectedMove ? (before ? selectedMove.bestMove : selectedMove.nextBestMove) : analysis?.moves[0]?.bestMove;
-  const bestMoveArrow = suggestion?.uci
-    ? [{ start: suggestion.from, end: suggestion.to }]
-    : [];
-  const selectedMoveHighlight = selectedMove
-    ? [selectedMove.from, selectedMove.to] as [[number, number], [number, number]]
-    : undefined;
   const preferredBoardSize = screenSize === "S" ? 52 : screenSize === "M" ? 72 : 88;
   const verticalReserve = screenSize === "L" ? 230 : 180;
   const maxBoardSizeByHeight = Math.floor(Math.max(320, viewport.height - verticalReserve) / 8);
   const availableWidth = viewport.width >= 1024 ? (Math.min(1500, viewport.width - 64) - 20) * 5 / 9 : viewport.width - 48;
   const boardSize = Math.max(28, Math.min(preferredBoardSize, maxBoardSizeByHeight, Math.floor((availableWidth - 36) / 8)));
   const filteredMoves = useMemo(() => {
-    if (!analysis) return [];
     if (filter === "all") return analysis.moves;
     return analysis.moves.filter((move) => move.quality === filter);
   }, [analysis, filter]);
   const groupedMoves = useMemo(() => groupMovesByNumber(filteredMoves), [filteredMoves]);
   const keyMomentMove = useMemo(
-    () => analysis?.moves.find((move) => move.ply === analysis.summary.keyMomentPly) ?? null,
+    () => analysis.moves.find((move) => move.ply === analysis.summary.keyMomentPly) ?? null,
     [analysis],
   );
 
   useEffect(() => {
-    if (selectedPly === null) {
-      return;
-    }
-
     const selectedMoveElement = historyListRef.current?.querySelector<HTMLElement>(
       `[data-analysis-ply="${selectedPly}"]`,
     );
@@ -207,78 +240,13 @@ export function GameAnalysisScreen() {
     });
   }, [groupedMoves, selectedPly]);
 
-  if (status === "loading" || status === "running" || status === "idle") {
-    return (
-      <AnalysisPageShell>
-        <div className="mx-auto flex min-h-[70vh] w-full max-w-xl flex-col items-center justify-center gap-5 text-center">
-          <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#4F39F6] border-t-transparent" />
-          <div>
-            <h1 className="text-xl font-semibold text-white">{t("analysis.title")}</h1>
-            <p className="mt-2 text-sm text-white/60">
-              {progress?.total
-                ? t(progress.stage === "deep" ? "analysis.refining" : "analysis.loadingProgress", { current: progress.current, total: progress.total })
-                : t("analysis.loading")}
-            </p>
-          </div>
-          <div className="h-2 w-full max-w-sm overflow-hidden rounded-full bg-white/10">
-            <div
-              className="h-full rounded-full bg-[#4F39F6] transition-all duration-300"
-              style={{
-                width: progress?.total ? `${Math.round((progress.current / progress.total) * 100)}%` : "12%",
-              }}
-            />
-          </div>
-        </div>
-      </AnalysisPageShell>
-    );
-  }
-
-  if (status === "failed") {
-    return (
-      <AnalysisPageShell>
-        <div className="mx-auto flex min-h-[70vh] w-full max-w-xl flex-col items-center justify-center gap-4 text-center">
-          <h1 className="text-xl font-semibold text-white">{t("analysis.failedTitle")}</h1>
-          <p className="text-sm text-white/60">{error || t("analysis.failedText")}</p>
-          <button
-            type="button"
-            onClick={retry}
-            className="rounded-md bg-[#4F39F6] px-5 py-3 text-sm font-semibold text-white transition active:scale-95"
-          >
-            {t("analysis.retry")}
-          </button>
-        </div>
-      </AnalysisPageShell>
-    );
-  }
-
-  if (!analysis) {
-    return null;
-  }
-
   return (
-    <AnalysisPageShell>
+    <>
       <div className="mx-auto grid w-full max-w-[1500px] gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(390px,1fr)] lg:items-start">
         <section className="flex min-w-0 flex-col gap-4">
           <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
             <PositionDetails move={selectedMove} before={before} setBefore={setBefore} />
-            {selectedFen && (
-              <div className="mx-auto w-fit overflow-hidden rounded-md">
-                <ChessBoard
-                  key={selectedFen}
-                  FEN={selectedFen}
-                  onChange={() => {}}
-                  onEndGame={() => {}}
-                  viewOnly={true}
-                  moveArrows={bestMoveArrow}
-                  moveHighlight={selectedMoveHighlight}
-                  config={{
-                    squareSize: boardSize,
-                    ...chessboardConfig,
-                    arrowColor: 'oklch(79.2% 0.209 151.711)'
-                  }}
-                />
-              </div>
-            )}
+            <AnalysisBoard analysis={analysis} move={selectedMove} before={before} size={boardSize} />
             <div className="mt-3 flex items-center justify-center gap-2">
               <button type="button" aria-label={t("analysis.previousMove")} disabled={!positionPly}
                 onClick={() => selectMove(positionPly - 1)}
@@ -366,9 +334,9 @@ export function GameAnalysisScreen() {
         onPlayBot={handlePlayBotFromPosition}
         onCopyFriendLink={handleCopyFriendRoomFromPosition}
       />
-    </AnalysisPageShell>
+    </>
   );
-}
+});
 
 function AnalysisPageShell({ children }: { children: ReactNode }) {
   return (

@@ -7,7 +7,7 @@ type AnalysisStatus = "idle" | "loading" | "running" | "done" | "failed";
 type AnalysisProgress = {
   current: number;
   total: number;
-  stage?: "quick" | "deep";
+  stage?: GameAnalysisRecord["progressStage"];
 };
 
 type AnalysisResponse = {
@@ -63,8 +63,13 @@ export function useGameAnalysis(gameId: string | undefined): UseGameAnalysisResu
       stage: record.progressStage,
     });
 
+    if (record.result?.moves?.length) {
+      // The GET response and the initial SSE snapshot can contain the same preview.
+      const report = record.result;
+      setAnalysis(current => record.status === "done" ? report : current ?? report);
+    }
+
     if (record.status === "done" && record.result) {
-      setAnalysis(record.result);
       setStatus("done");
       closeEvents();
       return;
@@ -86,35 +91,30 @@ export function useGameAnalysis(gameId: string | undefined): UseGameAnalysisResu
     const source = new EventSource(`${API_PREFIX}/analysis/${encodeURIComponent(nextGameId)}/events`);
     eventSourceRef.current = source;
 
-    source.addEventListener("snapshot", (event) => {
-      if (requestVersionRef.current !== version) return;
-      const payload = JSON.parse((event as MessageEvent).data) as { analysis?: GameAnalysisRecord };
+    const receiveRecord = (event: MessageEvent) => {
+      if (requestVersionRef.current !== version || eventSourceRef.current !== source) return;
+      const payload = JSON.parse(event.data) as { analysis?: GameAnalysisRecord; error?: string };
+      if (event.type === "failed" && !payload.analysis) {
+        setError(payload.error || "Не удалось выполнить анализ партии");
+        setStatus("failed");
+        closeEvents();
+        return;
+      }
       handleAnalysisRecord(payload.analysis);
-    });
+    };
+    source.addEventListener("snapshot", receiveRecord);
+    source.addEventListener("done", receiveRecord);
+    source.addEventListener("failed", receiveRecord);
 
     source.addEventListener("progress", (event) => {
-      if (requestVersionRef.current !== version) return;
+      if (requestVersionRef.current !== version || eventSourceRef.current !== source) return;
       const payload = JSON.parse((event as MessageEvent).data) as AnalysisProgress;
       setProgress(payload);
       setStatus("running");
     });
 
-    source.addEventListener("done", (event) => {
-      if (requestVersionRef.current !== version) return;
-      const payload = JSON.parse((event as MessageEvent).data) as { analysis?: GameAnalysisRecord };
-      handleAnalysisRecord(payload.analysis);
-    });
-
-    source.addEventListener("failed", (event) => {
-      if (requestVersionRef.current !== version) return;
-      const payload = JSON.parse((event as MessageEvent).data) as { error?: string };
-      setError(payload.error || "Не удалось выполнить анализ партии");
-      setStatus("failed");
-      closeEvents();
-    });
-
     source.onerror = () => {
-      if (requestVersionRef.current !== version) return;
+      if (requestVersionRef.current !== version || eventSourceRef.current !== source) return;
       setError("Соединение с анализом прервано");
       setStatus((currentStatus) => currentStatus === "done" ? currentStatus : "failed");
       closeEvents();
@@ -130,6 +130,7 @@ export function useGameAnalysis(gameId: string | undefined): UseGameAnalysisResu
     requestVersionRef.current = version;
     closeEvents();
     setStatus("loading");
+    setProgress(null);
     setError(null);
 
     try {
@@ -179,8 +180,9 @@ export function useGameAnalysis(gameId: string | undefined): UseGameAnalysisResu
   }, [closeEvents, load]);
 
   const retry = useCallback(() => {
-    void load({ retry: true });
-  }, [load]);
+    // On a dropped stream the server may already have the final report.
+    void load({ retry: !analysis });
+  }, [analysis, load]);
 
   return {
     status,

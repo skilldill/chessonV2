@@ -77,7 +77,7 @@ export type GameAnalysisRecord = {
   status: "running" | "done" | "failed";
   progressCurrent: number;
   progressTotal: number;
-  progressStage?: "quick" | "deep";
+  progressStage?: "preview" | "quick" | "deep";
   error?: string;
   result?: GameAnalysisResult;
 };

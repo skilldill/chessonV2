@@ -1,8 +1,8 @@
 import { Game } from '../../../models/Game';
 import { GameAnalysis } from '../../../models/GameAnalysis';
 import { AnalysisEngine } from './analysis-engine';
-import { reviewGame } from './review';
-import type { AnalysisMoveData } from './types';
+import { reviewGame, type ReviewStage } from './review';
+import type { AnalysisMoveData, GameAnalysisResult } from './types';
 
 type Subscriber = {
   send: (event: string, data: unknown) => void;
@@ -56,7 +56,7 @@ export class GameAnalysisService {
       {
         $set: {
           status: 'running',
-          progressStage: 'quick',
+          progressStage: 'preview',
           analysisVersion: ANALYSIS_VERSION,
           progressCurrent: 0,
           progressTotal: 0,
@@ -78,7 +78,7 @@ export class GameAnalysisService {
       {
         $set: {
           status: 'running',
-          progressStage: 'quick',
+          progressStage: 'preview',
           analysisVersion: ANALYSIS_VERSION,
           progressCurrent: 0,
           progressTotal: 0,
@@ -145,7 +145,7 @@ export class GameAnalysisService {
       }
 
       const result = await reviewGame(this.engine, { initialFEN: game.initialFEN, moveHistory },
-        (current, total, stage) => this.updateProgress(gameId, current, total, stage));
+        (current, total, stage, preview) => this.updateProgress(gameId, current, total, stage, preview));
 
       const saved = await GameAnalysis.findOneAndUpdate(
         { gameId },
@@ -184,17 +184,22 @@ export class GameAnalysisService {
     }
   }
 
-  private async updateProgress(gameId: string, current: number, total: number, stage: 'quick' | 'deep'): Promise<void> {
-    await GameAnalysis.updateOne(
-      { gameId },
-      {
-        $set: {
-          progressStage: stage,
-          progressCurrent: current,
-          progressTotal: total,
-        },
-      },
-    );
+  private async updateProgress(
+    gameId: string, current: number, total: number, stage: ReviewStage, preview?: GameAnalysisResult,
+  ): Promise<void> {
+    const progress = { progressStage: stage, progressCurrent: current, progressTotal: total };
+    if (preview) {
+      // Keep the report available to late subscribers without marking it as final.
+      const analysis = await GameAnalysis.findOneAndUpdate(
+        { gameId },
+        { $set: { ...progress, result: preview } },
+        { new: true },
+      ).lean();
+      this.publish(gameId, 'snapshot', { analysis });
+      return;
+    }
+
+    await GameAnalysis.updateOne({ gameId }, { $set: progress });
 
     this.publish(gameId, 'progress', {
       stage,

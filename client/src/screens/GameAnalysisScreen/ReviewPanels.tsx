@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import type { UseGameAnalysisResult } from "../../hooks/useGameAnalysis";
 import { formatScore } from "../../components/AnalysisEvaluationChart/AnalysisEvaluationChart";
 import type { AnalyzedMove, GameAnalysisResult, MoveQuality } from "../../types/analysis";
 
@@ -8,6 +9,33 @@ const qualityClasses: Record<MoveQuality, string> = {
 };
 const glyphs = { excellent: "", good: "", normal: "?!", bad: "?", blunder: "??" };
 
+export function RefinementStatus({ status, progress, retry }: Pick<UseGameAnalysisResult, "status" | "progress" | "retry">) {
+  const { t } = useTranslation();
+  if (status === "failed") {
+    return (
+      <div role="alert" className="flex min-h-8 items-center justify-between gap-2 text-sm text-amber-200">
+        <span>{t("analysis.refinementFailed")}</span>
+        <button type="button" className="shrink-0 rounded-lg bg-white/10 px-3 py-2" onClick={retry}>{t("analysis.retry")}</button>
+      </div>
+    );
+  }
+  if (status === "done") {
+    return (
+      <div role="status" className="flex h-8 items-center gap-2 text-sm text-emerald-300">
+        <span aria-hidden="true">✓</span> {t("analysis.complete")}
+      </div>
+    );
+  }
+  return (
+    <div role="status" className="flex h-8 items-center gap-2 text-sm font-medium text-violet-200 tabular-nums">
+      <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-violet-400 border-t-transparent" aria-hidden="true" />
+      {progress?.total ? t(progress.stage === "deep" ? "analysis.refining" : "analysis.updating", {
+        current: progress.current, total: progress.total,
+      }) : t("analysis.loading")}
+    </div>
+  );
+}
+
 function label(move: AnalyzedMove) {
   return `${move.moveNumber}${move.color === "white" ? "." : "..."} ${move.notation}`;
 }
@@ -16,28 +44,33 @@ export function PositionDetails({ move, before, setBefore }: {
   move: AnalyzedMove | null; before: boolean; setBefore: (value: boolean) => void;
 }) {
   const { t } = useTranslation();
-  if (!move) return <p className="my-3 text-sm text-white/70">{t("analysis.startPosition")}</p>;
+  if (!move) return <p className="mb-3 flex min-h-[82px] items-center text-sm text-white/70">{t("analysis.startPosition")}</p>;
   const best = before ? move.bestMove : move.nextBestMove;
   const score = before ? formatScore(move.beforeScore, move.beforeMateIn) : formatScore(move.afterScore, move.afterMateIn);
   return (
     <div className="mb-3 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold">{label(move)} <span className={qualityClasses[move.quality]}>{glyphs[move.quality]}</span></h2>
+        <h2 className="text-base font-bold sm:text-lg">{label(move)} <span className={qualityClasses[move.quality]}>{glyphs[move.quality]}</span></h2>
         <div className="flex rounded-xl border border-white/10 bg-black/20 p-1 text-sm font-medium">
           {[true, false].map(value => (
             <button type="button" key={String(value)} aria-pressed={before === value} onClick={() => setBefore(value)}
-              className="min-h-9 cursor-pointer rounded-lg px-3 text-white/70 aria-pressed:bg-[#5643cf] aria-pressed:text-white">
+              className="min-h-9 cursor-pointer rounded-lg px-2 text-white/70 sm:px-3 aria-pressed:bg-[#5643cf] aria-pressed:text-white">
               {t(value ? "analysis.before" : "analysis.after")}
             </button>
           ))}
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-1 text-sm">
+      <div className="flex min-h-7 flex-wrap items-center justify-between gap-1 text-sm max-[380px]:text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <strong className="rounded-md bg-white/10 px-2 py-1 tabular-nums">{score}</strong>
           {best?.notation && <span className="text-emerald-300" title={t("analysis.bestMoveArrowHint")}>↗ {t("analysis.bestMoveShort", { move: best.notation })}</span>}
         </div>
-        {move.moveAccuracy != null && <span className="text-white/70">{t("analysis.moveResult")} {Math.round(move.moveAccuracy)}%</span>}
+        {move.moveAccuracy != null && (
+          <span className="text-white/70 tabular-nums">
+            <span className="hidden min-[420px]:inline">{t("analysis.moveResult")}</span>
+            <span className="min-[420px]:hidden">{t("analysis.accuracy")}</span> {Math.round(move.moveAccuracy)}%
+          </span>
+        )}
       </div>
     </div>
   );

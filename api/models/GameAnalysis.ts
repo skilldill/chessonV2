@@ -14,7 +14,7 @@ export interface IGameAnalysis extends Document {
   startedAt: Date;
   finishedAt?: Date;
   error?: string;
-  progressStage?: 'quick' | 'deep';
+  progressStage?: 'preview' | 'quick' | 'deep';
   result?: GameAnalysisResult;
   createdAt: Date;
   updatedAt: Date;
