@@ -79,7 +79,7 @@ export const AppTopBar = () => {
       </div>
 
       {isLanguageModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center px-4">
+        <div role="dialog" aria-modal="true" aria-label={t("language.chooseTitle")} className="fixed inset-0 z-[100] flex items-center justify-center px-4">
           <button
             type="button"
             aria-label={t("common.close")}

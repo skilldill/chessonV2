@@ -1,3 +1,4 @@
+import { AppUpdate } from "./components/AppUpdate";
 import { BrowserRouter, Redirect, Route, Switch } from 'react-router-dom';
 
 import 'react-chessboard-ui/dist/index.css';
@@ -91,6 +92,7 @@ const App: React.FC = () => {
           <ProfileScreen />
         </Route>
       </Switch>
+      <AppUpdate />
       <Snowfall />
     </BrowserRouter>
   );

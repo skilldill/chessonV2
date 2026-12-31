@@ -1,3 +1,4 @@
+import { AppUpdate } from "./components/AppUpdate";
 
 import { AppScreen } from "./screens/AppScreen/AppScreen";
 import { VerifyEmailScreen } from "./screens/VerifyEmailScreen/VerifyEmailScreen";
@@ -100,6 +101,7 @@ function AppRoutes() {
         <Route exact path="/reset-password" component={ResetPasswordScreen} />
         <Route exact path="/profile" component={ProfileScreen} />
       </Switch>
+      <AppUpdate />
     </>
   );
 }

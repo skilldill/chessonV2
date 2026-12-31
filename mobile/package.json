@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "VITE_TEST_MODE=true vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && node write-version.mjs",
     "preview": "vite preview",
     "test.unit": "vitest",
     "lint": "eslint"

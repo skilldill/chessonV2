@@ -1,0 +1,30 @@
+.install-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 460px);
+  max-width: 100%;
+  max-height: 94dvh;
+  margin: 0 auto;
+  padding: 0 0 max(12px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #ffffff20;
+  border-bottom: 0;
+  border-radius: 28px 28px 0 0;
+  background: radial-gradient(ellipse at 50% 0, #5645c340, transparent 56%), #191920;
+  color: white;
+  box-shadow: 0 -12px 64px #0005;
+}
+
+.install-sheet::backdrop {
+  background: #05050999;
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .install-sheet[open] { animation: install-slide-in 300ms cubic-bezier(.2, .8, .25, 1); }
+  @keyframes install-slide-in {
+    from { transform: translateY(100%); }
+  }
+}

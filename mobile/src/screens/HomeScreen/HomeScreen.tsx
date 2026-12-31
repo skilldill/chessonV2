@@ -1,3 +1,4 @@
+import { InstallAppButton } from '../../components/InstallApp';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuickPlayEntry } from '../../hooks/useQuickPlayEntry';
@@ -30,7 +31,7 @@ const HomeScreen: React.FC = () => {
   const handleCreateFriendRoom = () => createRoom({ timeMinutes, incrementSeconds, withAIhints }, () => setIsTimeModalOpen(false));
 
   return (
-    <div className="relative min-h-full w-full overflow-y-auto bg-[#050507] text-white" style={{ height: window.innerHeight }}>
+    <div data-idle-home={!isCreating && !isBotModalOpen && !isTimeModalOpen ? "" : undefined} className="relative min-h-full w-full overflow-y-auto bg-[#050507] text-white" style={{ height: window.innerHeight }}>
       <div className="fixed top-0 left-0 right-0 z-1"><AppTopBar /></div>
       <div className="mx-auto flex w-full max-w-[432px] flex-col gap-4 px-4 pb-8 pt-[74px]">
         <div className="grid auto-rows-fr gap-4">
@@ -48,6 +49,7 @@ const HomeScreen: React.FC = () => {
           />
           <MobilePrimaryFeatureButton title={t('tournament.createOnline')} subtitle={t('home.tournamentFeature.swiss')} badges={[t('tournament.defaultTitle')]} tone="yellow" icon={<TrophyIcon />} to="/tournaments/new" />
         </div>
+        <InstallAppButton />
         <AppVersionCaption />
       </div>
       <BotDifficultyModal isOpen={isBotModalOpen} isCreating={isCreating} difficulty={botDifficulty} onChangeDifficulty={setBotDifficulty} onClose={() => setIsBotModalOpen(false)} onConfirm={handleCreateBotRoom} />
