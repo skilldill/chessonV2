@@ -194,26 +194,38 @@ function Round({ batch, seconds, increment, theme, challenge, retry }: SessionPr
   const timeControl = t("profile.seconds", { count: seconds }) + (increment ? " + " + t("profile.seconds", { count: increment }) : "");
 
   if (phase === "result") return (
-    <section className="winter-card timed-result" data-tone="blue" aria-live="polite">
-      {challenge ? <>
-        <Comparison solved={solved} target={challenge.score} />
-        <p className="mt-3 text-sm text-sky-100">{t("timed.title")} · {timeControl}</p>
-      </> : <>
-        <h1 className="text-xl font-semibold">{t(solved === batch.puzzles.length ? "timed.complete" : "timed.expired")}</h1>
-        <p className="mt-6 text-sky-100">{t("profile.completed")} · {timeControl}</p>
-        <strong className="my-1 block text-8xl font-bold tabular-nums">{solved}</strong>
-      </>}
-      <div className="my-5 min-h-7 text-sm">
-        {saveFailed ? <p role="alert" className="text-rose-200">{t("timed.saveError")}{" "}
-          <button className="cursor-pointer underline" onClick={save}>{t("puzzles.retry")}</button></p>
-          : !score ? t("common.saving")
-          : !score.personal ? t("timed.guest")
-          : score.newRecord ? <p className="text-lg font-semibold text-emerald-300">{t("timed.record")}</p>
-          : <p>{t("timed.best")} · {score.best}</p>}
+    <section className="winter-card timed-finish" data-tone="blue" aria-live="polite">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-1">
+        <BackLink />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-3 py-1.5 text-sm font-medium text-sky-100">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+          {timeControl}
+        </span>
       </div>
-      {score?.receipt && <ShareChallenge receipt={score.receipt} reply={!!challenge} />}
-      <button type="button" className="timed-primary mb-2 w-full" onClick={retry}>{t("timed.again")}</button>
-      <BackLink />
+      {challenge ? <Comparison solved={solved} target={challenge.score} /> : <>
+        <h1 className="text-2xl font-bold">{t(solved === batch.puzzles.length ? "timed.complete" : "timed.expired")}</h1>
+        <strong className="mt-3 block text-8xl font-bold tabular-nums">{solved}</strong>
+        <p className="mt-1 font-medium text-sky-100">{t("timed.solved")}</p>
+      </>}
+      {saveFailed ? <p role="alert" className="mt-3 text-sm text-rose-200">{t("timed.saveError")}{" "}
+        <button className="cursor-pointer underline" onClick={save}>{t("puzzles.retry")}</button></p>
+        : !score ? <p className="mt-3 text-sm">{t("common.saving")}</p>
+        : score.personal && (score.newRecord
+          ? <p className="mt-3 text-lg font-semibold text-emerald-300">{t("timed.record")}</p>
+          : <p className="mt-3">{t("timed.best")} · {score.best}</p>)}
+      <div className="mt-6 grid gap-3">
+        {score?.receipt && <ShareChallenge receipt={score.receipt} reply={!!challenge} />}
+        <button type="button" className={`timed-primary flex items-center justify-center gap-2 ${score?.receipt ? "timed-replay" : ""}`} onClick={retry}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8" />
+          </svg>
+          {t("timed.again")}
+        </button>
+      </div>
+      {score && !score.personal && <p className="mt-4 text-sm text-balance text-white/75">{t("timed.guest")}</p>}
     </section>
   );
 

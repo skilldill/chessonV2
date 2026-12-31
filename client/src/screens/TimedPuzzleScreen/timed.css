@@ -66,12 +66,6 @@
   position: relative;
 }
 
-.timed-result {
-  width: min(420px, 92vw);
-  padding: clamp(20px, 5vw, 36px);
-  text-align: center;
-}
-
 .timed-primary {
   padding: 14px 28px;
   background: #4f39e5;
@@ -81,6 +75,72 @@
 }
 
 .timed-primary:hover { background: #604df1; }
+
+.timed-finish {
+  align-self: safe center;
+  min-height: min-content;
+  width: min(460px, 100% - 24px);
+  margin-block: 12px;
+  padding: clamp(14px, 4vw, 26px);
+  padding-top: 12px;
+  text-align: center;
+}
+
+.timed-finish a {
+  font-size: clamp(0.875rem, 4vw, 1rem);
+  font-weight: 600;
+  color: #fff;
+}
+
+.timed-finish a span { font-size: 1.375rem; }
+.timed-finish a:hover { color: #bdeaff; }
+
+.timed-challenge {
+  display: grid;
+  grid-template-columns: 24% 1fr 24%;
+  align-items: center;
+  width: 100%;
+  min-height: clamp(102px, 30vw, 124px);
+  padding-block: 12px;
+  overflow: hidden;
+  border: 1px solid #c5baff;
+  border-radius: 16px;
+  color: #fff;
+  font-size: clamp(1rem, 4.9vw, 1.375rem);
+  background:
+    radial-gradient(ellipse 32% 105% at 0% 85%, #77e7ff, transparent),
+    radial-gradient(ellipse 32% 105% at 100% 80%, #ee9eff, transparent),
+    linear-gradient(120deg, #6558f7, #5034d4 50%, #853bde);
+  box-shadow: inset 0 1px 12px #fff3, 0 6px 20px #3820be55;
+  cursor: pointer;
+}
+
+.timed-challenge img {
+  width: 100%;
+  height: clamp(78px, 25vw, 104px);
+  object-fit: contain;
+  align-self: end;
+  margin-bottom: -9px;
+  mask-image: linear-gradient(to right, transparent, black 10% 90%, transparent);
+  filter: drop-shadow(0 4px 5px #1c104b88);
+  pointer-events: none;
+}
+
+.timed-challenge:disabled { cursor: progress; opacity: 0.75; }
+.timed-challenge:enabled:hover { border-color: white; filter: brightness(1.08); }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .timed-challenge img { transition: transform 200ms ease; }
+  .timed-challenge:enabled:hover img:first-child { transform: translate(4%, -3%); }
+  .timed-challenge:enabled:hover img:last-child { transform: translate(-4%, -3%); }
+}
+
+.timed-replay {
+  background: #d7edff12;
+  border: 1px solid #d7edff4d;
+}
+
+.timed-replay:hover { background: #d7edff26; }
 
 @media (max-width: 450px) {
   .timed-footer { font-size: 14px; }
@@ -118,5 +178,4 @@
   .timed-header, .timed-footer { flex-direction: column; align-items: start; }
   .timed-header { align-self: end; }
   .timed-footer { align-self: start; }
-  .timed-result { padding: 14px; }
 }

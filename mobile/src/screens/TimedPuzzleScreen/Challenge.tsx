@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { API_PREFIX } from "../../constants/api";
-import Knight from "../../assets/pieces/magicPieces/knight-black.png";
+import WhiteKnight from "../../assets/pieces/magicPieces/knight-white.png";
+import BlackKnight from "../../assets/pieces/magicPieces/knight-black.png";
 import { timedDurations, timedIncrements } from "../../utils/puzzleTraining";
 
 const endpoint = `${API_PREFIX}/puzzles/timed/challenges`;
@@ -37,14 +38,32 @@ export function Invitation({ id, onStart }: { id: string; onStart: (challenge: C
   }, [id, request]);
 
   return <main className="timed-screen">
-    <section className="winter-card timed-result" data-tone="blue">
+    <section className="winter-card timed-finish" data-tone="blue">
+      <div className="flex">
+        <Link to="/puzzles" className="inline-flex min-h-11 items-center gap-2">
+          <span aria-hidden="true">←</span> {t("puzzles.controls.leave")}
+        </Link>
+      </div>
       {invite ? <>
-        <img alt="" src={Knight} className="mx-auto mb-4 h-28 object-contain drop-shadow-xl" />
+        <img alt="" src={BlackKnight} className="mx-auto mb-3 h-24 object-contain drop-shadow-xl" />
         <h1 className="text-2xl font-bold">{t("challenge.title")}</h1>
-        <p className="mt-4 text-lg text-sky-100">{t("challenge.invite", { count: invite.score, seconds: invite.seconds })}</p>
-        {invite.increment > 0 && <p className="mt-1 text-sm text-emerald-200">
-          {t("challenge.bonus", { count: invite.increment })}
-        </p>}
+        <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 py-4">
+          <dl className="grid grid-cols-2 divide-x divide-white/15 text-xs font-medium text-sky-100 min-[360px]:text-sm">
+            <div>
+              <dt>{t("timed.solved")}</dt>
+              <dd className="mt-1 text-5xl font-bold text-emerald-300 tabular-nums min-[400px]:text-6xl">{invite.score}</dd>
+            </div>
+            <div>
+              <dt>{t("timed.base")}</dt>
+              <dd className="mt-1 text-5xl font-bold whitespace-nowrap text-white tabular-nums min-[400px]:text-6xl">
+                {invite.seconds}<span className="text-[0.42em] font-semibold"> {t("timed.secondsUnit")}</span>
+              </dd>
+            </div>
+          </dl>
+          {invite.increment > 0 && <p className="mx-3 mt-4 border-t border-white/10 pt-3 text-sm text-balance text-emerald-200">
+            {t("challenge.bonus", { count: invite.increment })}
+          </p>}
+        </div>
         <p className="my-5 font-semibold">{t(invite.score === 100 ? "challenge.match" : "challenge.question")}</p>
         <button type="button" className="timed-primary w-full" onClick={() => onStart(invite)}>
           {t(invite.score === 100 ? "challenge.accept" : "challenge.beat")}
@@ -57,7 +76,6 @@ export function Invitation({ id, onStart }: { id: string; onStart: (challenge: C
           setRequest(n => n + 1);
         }}>{t("puzzles.retry")}</button>}
       </> : <p role="status">{t("challenge.loading")}</p>}
-      <Link to="/puzzles" className="mt-3 block py-2 text-sm text-white/75 hover:text-white">{t("puzzles.backToPuzzles")}</Link>
     </section>
   </main>;
 }
@@ -117,17 +135,28 @@ export function ShareChallenge({ receipt, reply }: { receipt: string; reply: boo
     }
   }
 
-  return <div className="mb-3">
-    {link && <input ref={input} readOnly aria-label={t("challenge.link")} value={link}
-      className="mb-2 w-full select-text rounded-lg border border-white/20 bg-black/25 p-2 text-sm"
-      onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()} />}
-    <button type="button" disabled={busy} onClick={share}
-      className="min-h-12 w-full cursor-pointer rounded-xl border border-sky-200/30 bg-sky-200/10 px-2 font-semibold text-sky-100 hover:bg-sky-200/20 disabled:opacity-60">
-      {t(busy ? "common.creating" : link ? "share.copyLink" : reply ? "challenge.reply" : "challenge.share")}
+  const label = t(busy ? "common.creating" : link ? "share.copyLink" : reply ? "challenge.reply" : "challenge.share");
+  return <div className="min-w-0">
+    <button type="button" disabled={busy} onClick={share} className="timed-challenge" aria-label={label}>
+      <img src={WhiteKnight} alt="" draggable={false} />
+      <span className="flex min-w-0 flex-col items-center gap-2">
+        <span className="text-balance leading-tight font-bold">{label}</span>
+        <span className="flex items-center justify-center gap-1 text-xs min-[360px]:text-[0.8125rem] leading-tight font-medium text-violet-100">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M10 14l4-4M7 11l-2 2a4.25 4.25 0 0 0 6 6l2-2M11 7l2-2a4.25 4.25 0 0 1 6 6l-2 2" />
+          </svg>
+          {t("challenge.lifetime")}
+        </span>
+      </span>
+      <img src={BlackKnight} alt="" draggable={false} />
     </button>
-    <p role="status" className="mt-2 text-sm text-white/80">
-      {status === "copied" && <span className="text-emerald-300">{t("share.linkCopied")} </span>}
-      {status === "error" ? t("challenge.shareError") : status === "manual" ? t("challenge.manual") : t("challenge.lifetime")}
+    {link && <input ref={input} readOnly aria-label={t("challenge.link")} value={link}
+      className="mt-3 w-full select-text rounded-lg border border-white/20 bg-black/25 p-2 text-sm"
+      onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()} />}
+    <p role="status" className="mt-2 text-sm text-white/80 empty:hidden">
+      {status === "copied" && <span className="text-emerald-300">{t("share.linkCopied")}</span>}
+      {status === "error" && t("challenge.shareError")}
+      {status === "manual" && t("challenge.manual")}
     </p>
   </div>;
 }
