@@ -20,7 +20,6 @@ import { CreateTournamentScreen, TournamentRoomScreen } from './screens/Tourname
 import { HomeRedirect } from './components/HomeRedirect/HomeRedirect';
 import { MainAuthGuard } from './components/HomeRedirect/MainAuthGuard';
 import { Snowfall } from './components/Snowfall/Snowfall';
-import { useRestoreGame } from './hooks/useRestoreGame';
 import { useUserAppearancePreload } from './hooks/useUserAppearancePreload';
 import { GameAnalysisScreen } from './screens/GameAnalysisScreen/GameAnalysisScreen';
 import PuzzleListScreen from './screens/PuzzleListScreen/PuzzleListScreen';
@@ -28,7 +27,6 @@ import { ChallengeScreen, TimedPuzzleScreen } from "./screens/TimedPuzzleScreen/
 import PuzzleScreen from './screens/PuzzleScreen/PuzzleScreen';
 
 const App: React.FC = () => {
-  useRestoreGame();
   useUserAppearancePreload();
 
   return (

@@ -1,10 +1,12 @@
 import { PrivacyLinks } from "../../components/PrivacyLinks";
 import { useState, useEffect } from 'react';
+import { useHistory } from 'react-router-dom';
 import { API_PREFIX } from '../../constants/api';
 import { useTranslation } from 'react-i18next';
 
 const LoginScreen: React.FC = () => {
   const { t } = useTranslation();
+  const history = useHistory();
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -18,14 +20,14 @@ const LoginScreen: React.FC = () => {
         });
         const data = await response.json();
         if (data.success) {
-          window.location.href = "/main";
+          history.replace("/main");
         }
       } catch {
         // Не авторизован, продолжаем показывать форму
       }
     };
     checkAuth();
-  }, []);
+  }, [history]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +44,7 @@ const LoginScreen: React.FC = () => {
       const data = await response.json();
 
       if (data.success) {
-        window.location.href = "/main";
+        history.replace("/main");
       } else {
         setError(data.error || t("auth.loginErrorDefault"));
       }

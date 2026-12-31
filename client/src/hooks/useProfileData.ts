@@ -10,13 +10,20 @@ export const useProfileData = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let activeRequest: AbortController | undefined;
     const loadProfile = async () => {
+      activeRequest?.abort();
+      activeRequest = new AbortController();
+      const { signal } = activeRequest;
+      setLoading(true);
       try {
         const response = await fetch(`${API_PREFIX}/auth/me`, {
           credentials: "include",
+          signal,
         });
 
         const data = await response.json();
+        if (signal.aborted) return;
 
         if (data.success && data.user) {
           setJoined(data.user.createdAt || "");
@@ -27,15 +34,18 @@ export const useProfileData = () => {
           setChessboardThemeToStorage(theme);
         }
       } catch (err) {
-        console.error("Error loading profile:", err);
+        if (!signal.aborted) console.error("Error loading profile:", err);
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     };
 
     void loadProfile();
     window.addEventListener("chesson-profile-updated", loadProfile);
-    return () => window.removeEventListener("chesson-profile-updated", loadProfile);
+    return () => {
+      activeRequest?.abort();
+      window.removeEventListener("chesson-profile-updated", loadProfile);
+    };
   }, []);
 
   return {

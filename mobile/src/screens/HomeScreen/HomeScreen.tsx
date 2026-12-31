@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuickPlayEntry } from '../../hooks/useQuickPlayEntry';
+import { useRestoreGame } from '../../hooks/useRestoreGame';
 import { useCreateRoom } from '../../hooks/useCreateRoom';
 import { getRoomTimeSettingsFromStorage, setRoomTimeSettingsToStorage } from '../../utils/roomTimeStorage';
 import { AppVersionCaption } from '../../components/AppVersionCaption/AppVersionCaption';
@@ -12,6 +13,7 @@ import { BotIcon, FriendsIcon, LightningIcon, MobilePrimaryFeatureButton, Puzzle
 const initialRoomTime = getRoomTimeSettingsFromStorage();
 
 const HomeScreen: React.FC = () => {
+  useRestoreGame();
   const { t } = useTranslation();
   const { createRoom, isCreating } = useCreateRoom();
   const { quickPlayLabel, opponentWaiting, openQuickPlay } = useQuickPlayEntry();

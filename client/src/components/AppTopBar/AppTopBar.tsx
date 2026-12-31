@@ -78,7 +78,7 @@ export const AppTopBar = () => {
                 <img src={MEM_AVATARS[avatarIndex]} alt="" className="h-7 w-7 shrink-0 rounded-full" />
                 <span className="hidden truncate sm:inline">@{name}</span>
               </button>
-            ) : !isAuthRoute ? (
+            ) : !loading && !isAuthRoute ? (
               <Link
                 to="/login"
                 className="rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-semibold text-white/80 transition hover:bg-white/[0.08] active:scale-[0.98]"

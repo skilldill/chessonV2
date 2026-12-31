@@ -21,7 +21,8 @@ export const LoginScreen = () => {
         });
         const data = await response.json();
         if (data.success) {
-          history.push("/main");
+          window.dispatchEvent(new Event("chesson-profile-updated"));
+          history.replace("/main");
         }
       } catch (err) {
         // Не авторизован, продолжаем показывать форму
@@ -48,8 +49,8 @@ export const LoginScreen = () => {
       const data = await response.json();
 
       if (data.success) {
-        // Редирект на главную страницу
-        history.push("/main");
+        window.dispatchEvent(new Event("chesson-profile-updated"));
+        history.replace("/main");
       } else {
         setError(data.error || t("auth.loginErrorDefault"));
       }
