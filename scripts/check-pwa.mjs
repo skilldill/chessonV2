@@ -67,7 +67,8 @@ for (const app of ['client', 'mobile']) {
         }));
       });
       assert.deepEqual(sizes, [[192, 192], [512, 512], [512, 512], [180, 180]]);
-      assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
+      // This intercepted test origin cannot install workers. Check the actual registration on localhost in check-clock.mjs.
+      assert.deepEqual(config.shortcuts.map(shortcut => shortcut.url), ['/clock/']);
       await page.evaluate(() => {
         const event = new Event('beforeinstallprompt', { cancelable: true });
         event.prompt = async () => { window.prompted = true; };

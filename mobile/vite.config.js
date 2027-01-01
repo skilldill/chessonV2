@@ -48,6 +48,7 @@ export default defineConfig(function () { return __awaiter(void 0, void 0, void 
     var config;
     return __generator(this, function (_a) {
         config = {
+            build: { rollupOptions: { input: ['index.html', 'clock/index.html'] } },
             plugins: [
                 react(),
                 tailwindcss(),

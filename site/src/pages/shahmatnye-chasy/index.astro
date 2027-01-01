@@ -1,0 +1,376 @@
+---
+import { Image } from 'astro:assets';
+import SeoLayout from '../../layouts/SeoLayout.astro';
+import { SITE_URL } from '../../data/localizedRoutes';
+import running from '../../assets/clock/running.png';
+import popular from '../../assets/clock/popular.png';
+import together from '../../assets/clock/together.png';
+import separate from '../../assets/clock/separate.png';
+import white from '../../assets/clock/knight-white.png';
+import black from '../../assets/clock/knight-black.png';
+
+const canonicalUrl = SITE_URL + '/shahmatnye-chasy/';
+const mobile = 'https://mobile.chesson.me/';
+const controls = [
+  {
+    label: 'Популярное', image: popular,
+    text: 'Здесь 12 вариантов от пули до классики. Для блица попробуйте 5 + 3. У каждого будет пять минут на партию и ещё три секунды после каждого хода.',
+    alt: 'Готовые варианты контроля времени от 1 + 0 до 60 + 30. Выбран блиц 5 + 3.',
+  },
+  {
+    label: 'Вместе', image: together,
+    text: 'Задайте одинаковое время обоим игрокам с точностью до секунды. В этом примере каждый получает семь минут на партию и две секунды за ход.',
+    alt: 'Общая настройка для двоих. Семь минут каждому с добавлением двух секунд за ход.',
+  },
+  {
+    label: 'Отдельно', image: separate,
+    text: 'Дайте новичку больше времени на обдумывание. Например, белым — десять минут и пять секунд за ход, а чёрным — пять минут и три секунды за ход.',
+    alt: 'Разные настройки для белых и чёрных. Белые играют 10 + 5, чёрные 5 + 3.',
+  },
+];
+const faq = [
+  {
+    question: 'Нужно ли регистрироваться или устанавливать приложение?',
+    answer: 'Для партии достаточно открыть часы в браузере телефона. Регистрация не нужна. Если часто играете за доской, добавьте ChessOn.Me на главный экран, чтобы запускать часы с иконки.',
+  },
+  {
+    question: 'Как проверить, что часы готовы к игре без интернета?',
+    answer: 'Откройте ChessOn.Me с иконки при включённом интернете и дождитесь пометки «Работает без интернета» на карточке часов. Затем включите авиарежим и снова откройте приложение. На главной останутся часы и сообщение «Нет сети». Если очистить данные сайта, файлы нужно будет загрузить заново.',
+  },
+  {
+    question: 'Что произойдёт, если экран заблокируется?',
+    answer: 'Отсчёт продолжится. Когда вы вернётесь к часам, они покажут остаток с учётом прошедшего времени. Если нужно отойти, сначала нажмите «Пауза».',
+  },
+  {
+    question: 'Как поменять стороны перед партией?',
+    answer: 'Нажмите кнопку с двумя стрелками рядом со стартом. Игроки поменяются местами на экране вместе со своими настройками времени.',
+  },
+];
+---
+
+<SeoLayout
+  lang="ru" locale="ru_RU"
+  title="Шахматные часы на телефоне без интернета — ChessOn.Me"
+  description="Бесплатные шахматные часы для двоих на iPhone и Android. Выберите время и прибавку за ход, добавьте ChessOn.Me на главный экран и играйте без интернета."
+  canonicalUrl={canonicalUrl}
+  ogImage={SITE_URL + '/clock/preview.jpg'}
+  breadcrumbs={[{ name: 'Главная', url: SITE_URL + '/' }, { name: 'Шахматные часы', url: canonicalUrl }]}
+  faq={faq}
+>
+  <nav slot="navigation" aria-label="На странице">
+    <a href="#time">Контроль времени</a>
+    <a href="#install">Как установить</a>
+    <a href="#faq">Вопросы</a>
+  </nav>
+
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <div class="copy">
+        <p class="eyebrow">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 3l18 18M2 9a16 16 0 0 1 4-2.5M10 5a16 16 0 0 1 12 4M5 13a11 11 0 0 1 5-2.5M9 17a5 5 0 0 1 6 0M12 20v.2"/>
+          </svg>
+          Работают без интернета
+        </p>
+        <h1 id="title">Шахматные часы<br/><span>на телефоне</span></h1>
+        <p class="lead">Положите телефон рядом с доской. Сделайте ход и&nbsp;коснитесь своей половины экрана, чтобы запустить таймер соперника.</p>
+        <div class="qr desktop">
+          <img src="/clock/timer.svg" width="111" height="111" alt="QR-код для запуска шахматных часов на телефоне" />
+          <div>
+            <strong>Открыть часы на телефоне</strong>
+            <p>Наведите камеру на QR-код</p>
+            <a href="#install">Как играть без сети ↓</a>
+          </div>
+        </div>
+        <div class="mobile actions">
+          <a class="primary" href={mobile + 'clock/'}>Открыть часы <span aria-hidden="true">↗</span></a>
+          <a href="#install">Как установить ↓</a>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="phone">
+          <Image src={running} width={600} quality={92} alt="Идёт партия 5 + 3. Активный таймер белых подсвечен мятным цветом, таймер чёрных развёрнут к сопернику." decoding="sync" loading="eager" fetchpriority="high" />
+        </div>
+        <Image src={white} class="piece white" alt="" loading="eager" />
+        <Image src={black} class="piece black" alt="" loading="eager" />
+      </div>
+    </section>
+
+    <section class="play" aria-label="Как пользоваться часами">
+      <div>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
+        <h2>Первый ход</h2>
+        <p>Нажмите «Старт», и время пойдёт у белых. Если играете чёрными, можно просто коснуться своей половины экрана.</p>
+      </div>
+      <div>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4" /></svg>
+        <h2>Два циферблата</h2>
+        <p>Каждый видит своё время и число ходов прямо перед собой. Цвет подскажет, чей сейчас ход.</p>
+      </div>
+      <div>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14" stroke-width="3.5" /></svg>
+        <h2>Пауза посередине</h2>
+        <p>Большая кнопка между таймерами доступна обоим игрокам. Нажмите её, чтобы остановить партию на время.</p>
+      </div>
+    </section>
+
+    <section id="time" class="section">
+      <div class="controls">
+        <h2>Сколько времени<br/>дать на партию?</h2>
+        <p>Откройте настройки кнопкой с ползунками. Можно выбрать готовый контроль или задать свой.</p>
+        <fieldset>
+          <legend class="sr-only">Пример настроек времени</legend>
+          {controls.map(({ label, image, text, alt }, i) => (
+            <div class="choice">
+              <input class="sr-only" type="radio" name="control" id={'control-' + i} checked={i === 0}/>
+              <label for={'control-' + i}>{label}</label>
+              <div class="example">
+                <p>{text}</p>
+                <div class="sheet"><Image src={image} alt={alt} width={720} quality={90} loading="eager" fetchpriority="low" /></div>
+              </div>
+            </div>
+          ))}
+        </fieldset>
+      </div>
+    </section>
+
+    <section id="install" class="section">
+      <h2>Как установить часы на телефон</h2>
+      <p class="intro">Добавьте ChessOn.Me на главный экран как веб-приложение (PWA). Перед первой партией откройте его с иконки, пока есть интернет.</p>
+      <div class="install-panel">
+        <div class="desktop">
+          <img src="/clock/install.svg" width="132" height="132" alt="QR-код мобильной версии ChessOn.Me" />
+          <p>Наведите камеру телефона на QR-код</p>
+        </div>
+        <a class="mobile primary" href={mobile}>Открыть мобильную версию <span aria-hidden="true">↗</span></a>
+        <div>
+          <h3>iPhone</h3>
+          <p>Откройте мобильную версию в Safari. Нажмите «Поделиться», выберите «На экран Домой» и нажмите «Добавить».</p>
+        </div>
+        <div>
+          <h3>Android</h3>
+          <p>В Chrome откройте меню с тремя точками. Выберите «Добавить на главный экран» и подтвердите установку.</p>
+        </div>
+      </div>
+      <p class="ready"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+        <span>Дождитесь пометки <strong>«Работает без интернета»</strong> на карточке часов. Теперь можно отключить сеть и играть.</span>
+      </p>
+    </section>
+
+    <section id="faq" class="section">
+      <h2>Частые вопросы</h2>
+      {faq.map(({ question, answer }) => (
+        <details><summary>{question}</summary><p>{answer}</p></details>
+      ))}
+    </section>
+    <footer>
+      <a href="/">← На главную</a>
+      <a href="/chess-rules-for-beginners/">Правила шахмат</a>
+      <a href="/privacy-policy/">Политика обработки персональных данных</a>
+    </footer>
+  </main>
+</SeoLayout>
+
+<script>
+  // The mobile host redirects desktop browsers to the game client, which has no clock route.
+  if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
+    document.documentElement.classList.add('on-mobile');
+  }
+</script>
+<style>
+  nav { display: flex; gap: 30px; margin-left: auto; font-size: 15px; color: #d3d3de; }
+  nav a:hover, footer a:hover, .qr a:hover { color: white; }
+  main {
+    --mint: #83efd2;
+    position: relative;
+    max-width: 1184px;
+    margin: 0 auto;
+    padding: 0 32px;
+    color: #fafaff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  }
+  section[id] { scroll-margin-top: 74px; }
+  .mobile, :global(.on-mobile) .desktop { display: none; }
+  :global(.on-mobile) .mobile { display: flex; }
+  .hero { display: grid; grid-template-columns: 55% 45%; align-items: center; padding: 56px 0 72px; }
+  .copy { position: relative; }
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--mint);
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 20px;
+  }
+  h1, h2, h3 { font-weight: 700; line-height: 1.07; letter-spacing: -.038em; }
+  h1 { font-size: clamp(42px, 5.85vw, 72px); }
+  h1 span { color: var(--mint); }
+  p { color: #bbbdcc; font-size: 17px; line-height: 1.55; }
+  .lead { max-width: 500px; margin: 24px 0 34px; font-size: clamp(18px, 1.65vw, 21px); color: #d2d3df; }
+  .qr { display: flex; gap: 20px; align-items: center; }
+  .qr img, .install-panel img { border-radius: 12px; position: relative; z-index: 26; }
+  .qr strong { font-size: 18px; }
+  .qr p { font-size: 15px; margin: 3px 0 12px; }
+  .qr a, .actions a + a { color: #bab1ff; font-weight: 600; }
+  .actions { gap: 16px 22px; align-items: center; flex-wrap: wrap; }
+  .primary {
+    padding: 14px 22px;
+    background: linear-gradient(120deg, #7258fc, #4f39f6);
+    border-radius: 15px;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    font-weight: 650;
+    line-height: 1.3;
+    font-size: 17px;
+    color: white;
+    box-shadow: inset 0 1px #ffffff42, 0 10px 24px #4321f433;
+  }
+  .primary span { font-size: 20px; }
+  .primary:hover { filter: brightness(1.13); }
+  .stage { position: relative; isolation: isolate; display: grid; place-items: center; }
+  .stage::before, .stage::after {
+    content: "";
+    position: absolute;
+    inset: -10% -30%;
+    z-index: -1;
+    background: radial-gradient(ellipse at 42% 65%, #39d9bd35, transparent 51%),
+      radial-gradient(ellipse at 63% 45%, #8160ff52, transparent 60%);
+  }
+  .stage::after {
+    background: repeating-conic-gradient(#ffffff0b 0 25%, transparent 0 50%) 0 0 / 128px 128px;
+    mask-image: radial-gradient(ellipse, black 12%, transparent 70%);
+    transform: rotate(-12deg);
+  }
+  .phone {
+    width: 52%;
+    position: relative;
+    padding: 5px;
+    border-radius: 14% / 7%;
+    transform: rotate(8deg);
+    background: #07070b;
+    box-shadow: 0 0 0 2px #4e4d60, 0 0 0 4px #151525, 1px -1px 0 4px #cbd4f9aa,
+      7px 4px 0 4px #272737, 8px 4px 0 4px #85859d, 15px 32px 48px #000b;
+  }
+  .phone img { width: 100%; height: auto; border-radius: 12% / 6%; }
+  .stage .piece { position: absolute; width: 29%; height: auto; filter: drop-shadow(0 14px 16px #0008); pointer-events: none; }
+  .white { bottom: 1%; left: -4%; }
+  .black { top: 4%; right: -6%; }
+  .play { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5%; border-top: 1px solid #ffffff20; padding: 44px 0 64px; }
+  .play svg, .ready svg { width: 26px; height: 26px; fill: none; stroke: var(--mint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .play h2, h3 { font-size: 23px; letter-spacing: -.025em; margin: 16px 0 10px; }
+  .play p { font-size: 16px; }
+  .section { border-top: 1px solid #ffffff20; padding: clamp(50px, 7vw, 88px) 0; }
+  .section h2 { font-size: clamp(34px, 4vw, 52px); margin-bottom: 22px; }
+  .controls {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+    min-height: 540px;
+    padding-right: 55%;
+  }
+  fieldset { display: flex; flex-wrap: wrap; margin-top: 28px; gap: 8px; }
+  .choice { display: contents; }
+  label {
+    font-size: 16px;
+    font-weight: 600;
+    padding: 12px 19px;
+    background: #ffffff09;
+    border: 1px solid #ffffff24;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+  input:focus-visible + label, a:focus-visible, summary:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+  input:checked + label { background: #5944d6; border-color: #9281ff; }
+  input:not(:checked) ~ .example { display: none; }
+  .example { order: 1; flex-basis: 100%; margin-top: 12px; }
+  .example p { min-height: 7.8em; color: #e1e0f6; }
+  .sheet {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    width: 48%;
+    inset: 0 0 0 auto;
+    background: radial-gradient(ellipse at 70% 30%, #8d75ff50, transparent 70%), linear-gradient(135deg,#14132a,#201c38);
+    border: 1px solid #ffffff19;
+    border-radius: 32px;
+  }
+  .sheet img { border-radius: 22px; width: min(80%, 332px); box-shadow: 0 18px 50px #01001355; }
+  .intro { max-width: 740px; font-size: 19px; }
+  .install-panel {
+    display: flex;
+    align-items: center;
+    gap: 6%;
+    padding: 36px;
+    margin: 32px 0 24px;
+    border-radius: 28px;
+    background: linear-gradient(125deg,#203f3acc,#191830);
+    border: 1px solid #b6edff22;
+  }
+  .install-panel > div { flex: 1; }
+  .install-panel h3 { margin-top: 0; }
+  .install-panel .desktop { flex: 0 0 180px; text-align: center; }
+  .install-panel img { margin: 0 auto 10px; }
+  .install-panel .desktop p { font-size: 14px; line-height: 1.35; }
+  .install-panel p { color: #d5d9e3; }
+  .ready { display: flex; align-items: flex-start; gap: 12px; }
+  .ready svg { flex-shrink: 0; }
+  .ready strong { color: var(--mint); }
+  details { border-bottom: 1px solid #ffffff21; }
+  summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 0; font-size: 20px; font-weight: 600; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '+'; color: var(--mint); font-weight: 400; font-size: 26px; }
+  details[open] summary::after { content: '−'; }
+  details p { padding-bottom: 28px; max-width: 810px; }
+  footer { display: flex; flex-wrap: wrap; gap: 14px 30px; padding: 0 0 44px; font-size: 15px; color: #aeaeba; }
+  @media (max-width: 960px) {
+    main { padding: 0 24px; }
+    .controls { padding-right: 51%; }
+    label { padding: 10px 12px; font-size: 14px; }
+    .stage .piece { width: 27%; }
+    .install-panel { gap: 26px; padding: 24px; }
+    .install-panel .desktop { flex-basis: 140px; }
+  }
+  @media (max-width: 760px) {
+    main { padding: 0 20px; max-width: 550px; }
+    nav a:not([href="#install"]) { display: none; }
+    nav { font-size: 14px; }
+    .hero { grid-template-columns: 1fr; gap: 44px; padding: 36px 0 52px; }
+    .eyebrow { font-size: 14px; margin-bottom: 12px; }
+    h1 { font-size: clamp(30px, 10.1vw, 52px); }
+    .lead { margin: 16px 0 22px; font-size: 17px; }
+    .actions { font-size: 14px; gap: 14px; }
+    .primary { font-size: 16px; padding: 13px 15px; gap: 6px; }
+    .stage { max-width: 390px; margin: auto; width: 100%; }
+    .phone { width: 55%; }
+    .white { left: -3%; }
+    .black { right: -3%; }
+    .qr { gap: 12px; }
+    .qr img { width: 90px; }
+    .qr p, .qr a { font-size: 14px; }
+    .play { grid-template-columns: 1fr; gap: 28px; padding: 36px 0; }
+    .play > div { display: grid; grid-template-columns: 26px 1fr; gap: 8px 16px; }
+    .play h2 { margin: 0; font-size: 21px; }
+    .play p { grid-column: 2; }
+    .section { padding: 42px 0; scroll-margin-top: 66px; }
+    .section h2 { font-size: 32px; }
+    .controls { min-height: auto; padding: 0; }
+    .sheet { position: static; width: 100%; border-radius: 22px; padding: 16px; }
+    .sheet img { width: min(100%, 340px); }
+    .example p { margin-bottom: 18px; }
+    .intro, p { font-size: 16px; }
+    .install-panel { flex-direction: column; align-items: stretch; padding: 20px; }
+    .install-panel .desktop { flex: auto; }
+    .install-panel h3 { font-size: 21px; }
+    .install-panel .primary { font-size: 15px; }
+    summary { font-size: 18px; padding: 16px 0; }
+  }
+  @media (max-width: 380px) {
+    .actions .primary { width: 100%; justify-content: center; }
+    .actions a + a { display: none; }
+    label { padding: 10px 8px; font-size: 13px; }
+    fieldset { gap: 5px; }
+  }
+</style>

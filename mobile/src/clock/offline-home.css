@@ -1,0 +1,43 @@
+.offline-home {
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  background: #050507;
+  color: white;
+  padding-top: env(safe-area-inset-top);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.offline-top { border-bottom: 1px solid #ffffff1a; }
+.offline-top > div, .offline-content {
+  max-width: 432px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+.offline-top > div, .offline-top span { display: flex; align-items: center; }
+.offline-top > div { height: 56px; justify-content: space-between; }
+.offline-top span { gap: 7px; color: #c3c4cf; font-size: 14px; }
+.offline-content p { margin: 22px 0 16px; color: #d3d4de; }
+.offline-content button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 44px 1fr auto;
+  gap: 12px;
+  padding: 16px;
+  color: white;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.offline-content button > svg { align-self: center; }
+.offline-content strong { display: block; font-size: 20px; line-height: 1.25; }
+.offline-description { display: block; margin-top: 6px; font-size: 14px; color: #ffffffbf; }
+.offline-content .winter-card-icon { display: grid; place-items: center; height: 44px; border-radius: 50%; }
+.offline-content .winter-card-badge {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}

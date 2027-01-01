@@ -1,5 +1,6 @@
 import { InstallAppButton } from '../../components/InstallApp';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { ClockIcon, OfflineHome } from '../../clock/OfflineHome';
 import { useTranslation } from 'react-i18next';
 import { useQuickPlayEntry } from '../../hooks/useQuickPlayEntry';
 import { useRestoreGame } from '../../hooks/useRestoreGame';
@@ -13,11 +14,35 @@ import { BotIcon, FriendsIcon, LightningIcon, MobilePrimaryFeatureButton, Puzzle
 
 const initialRoomTime = getRoomTimeSettingsFromStorage();
 
-const HomeScreen: React.FC = () => {
+function subscribeConnection(check: () => void) {
+  window.addEventListener('online', check);
+  window.addEventListener('offline', check);
+  window.addEventListener('pageshow', check);
+  return () => {
+    window.removeEventListener('online', check);
+    window.removeEventListener('offline', check);
+    window.removeEventListener('pageshow', check);
+  };
+}
+
+function HomeScreen() {
+  const online = useSyncExternalStore(subscribeConnection, () => navigator.onLine);
+  return online ? <OnlineHome /> : <OfflineHome />;
+}
+
+const OnlineHome: React.FC = () => {
   useRestoreGame();
   const { t } = useTranslation();
   const { createRoom, isCreating } = useCreateRoom();
   const { quickPlayLabel, opponentWaiting, openQuickPlay } = useQuickPlayEntry();
+  const [clockReady, setClockReady] = useState(false);
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const check = () => setClockReady(navigator.serviceWorker.controller?.scriptURL === location.origin + '/clock-sw.js');
+    check();
+    navigator.serviceWorker.addEventListener('controllerchange', check);
+    return () => navigator.serviceWorker.removeEventListener('controllerchange', check);
+  }, []);
   const [isBotModalOpen, setIsBotModalOpen] = useState(false);
   const [isTimeModalOpen, setIsTimeModalOpen] = useState(false);
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('medium');
@@ -46,6 +71,14 @@ const HomeScreen: React.FC = () => {
             tone="blue"
             icon={<LightningIcon />}
             onClick={openQuickPlay}
+          />
+          <MobilePrimaryFeatureButton
+            title={t('clock.title')}
+            subtitle={t('clock.description')}
+            badges={[t(clockReady ? 'clock.offline' : 'clock.players')]}
+            tone="purple"
+            icon={<ClockIcon />}
+            onClick={() => window.location.assign('/clock/')}
           />
           <MobilePrimaryFeatureButton title={t('tournament.createOnline')} subtitle={t('home.tournamentFeature.swiss')} badges={[t('tournament.defaultTitle')]} tone="yellow" icon={<TrophyIcon />} to="/tournaments/new" />
         </div>

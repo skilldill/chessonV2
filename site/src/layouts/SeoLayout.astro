@@ -113,6 +113,7 @@ const faqJsonLd = JSON.stringify({
         <a href={lang === "en" ? "/en/" : "/"} class="brand-link" aria-label={lang === "en" ? "Chesson home" : "Главная Chesson"}>
           <img src="/chesson-logo.svg" alt="Chesson" class="brand-logo" />
         </a>
+        <slot name="navigation" />
       </header>
       <slot />
     </div>

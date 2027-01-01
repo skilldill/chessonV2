@@ -58,6 +58,11 @@ const charts = {
     hint: 'Recorded completions, including repeat solves. Moscow time (UTC+3).',
     unit: 'puzzle',
   },
+  clock: {
+    title: 'Chess clock opens per day',
+    hint: 'Mobile and PWA. Offline opens count on the day the clock was opened, in Moscow time (UTC+3).',
+    unit: 'open',
+  },
   analyses: {
     title: 'Game analyses per day',
     hint: 'Each game counts once, on the day of its first analysis request. Colors show current status. Moscow time (UTC+3).',
@@ -145,7 +150,7 @@ function DailyChart({ days, unit, title, breakdown, onBreakdownChange }: {
 
   return (
     <>
-      {showStack && (
+      {(showStack || unit === 'open') && (
         <div className="games-chart-period-total">
           <p className="games-chart-value">
             <strong>{countFormat.format(days.reduce((total, day) => total + day.count, 0))}</strong>

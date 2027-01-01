@@ -26,6 +26,7 @@ import { getDailyAnalysisCounts } from './utils/adminAnalysisStats';
 import { getDailyPlayerCounts, getWeeklyPlayerRetention } from './utils/adminPlayerRetention';
 import { DAY, gameFinish, gameStats, gameTimeControl, localDays, puzzleStats } from './utils/profileStats';
 import { getDailyPuzzleCounts } from './utils/adminPuzzleStats';
+import { registerClockStats } from './utils/clockStats';
 import { registerPuzzleDeletion } from './utils/adminPuzzleDeletion';
 import { registerTimedPuzzles } from './utils/timedPuzzles';
 import { hashPassword, comparePassword } from './utils/password';
@@ -3502,6 +3503,8 @@ app.get('/api/admin/stats/games', async ({ headers, set }) => {
     };
   }
 });
+
+registerClockStats(app, hasAdminAccess);
 
 app.get('/api/admin/stats/games/daily', async ({ headers, query, set }) => {
   if (!hasAdminAccess(headers)) {

@@ -14,6 +14,7 @@ const dirname = typeof __dirname !== 'undefined' ? __dirname : path.dirname(file
   // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig(async () => {
   const config: any = {
+    build: { rollupOptions: { input: ['index.html', 'clock/index.html'] } },
     plugins: [
       react(),
       tailwindcss(),
