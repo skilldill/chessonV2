@@ -184,6 +184,87 @@ test('clock taps, increment, pause, controls, persistence and expiry', async t =
   assert.equal(await time(white), '00:08.0');
 });
 
+test('clock restores a revoked wake lock offline and releases it on hide, pause and expiry', async t => {
+  const { page, context, network, origin } = await setup(t);
+  await page.clock.install({ time: new Date('2026-03-01T10:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-03-01T10:01:00Z'));
+  await page.addInitScript(() => {
+    window.wake = { requests: 0, active: 0, deny: false, hold: false };
+    Object.defineProperty(navigator, 'wakeLock', { value: {
+      async request(type) {
+        if (type !== 'screen') throw new Error('Expected screen wake lock');
+        const state = window.wake;
+        state.requests++;
+        if (state.deny) throw new DOMException('Power saving', 'NotAllowedError');
+        if (state.hold) await new Promise(resolve => { state.resolve = resolve; });
+        const lock = new EventTarget();
+        lock.released = false;
+        state.active++;
+        state.revoke = lock.release = async () => {
+          if (lock.released) return;
+          lock.released = true;
+          state.active--;
+          lock.dispatchEvent(new Event('release'));
+        };
+        return lock;
+      },
+    } });
+  });
+  const primary = page.locator('.primary');
+  const check = async (requests, active) => {
+    assert.deepEqual(await page.evaluate(() => [window.wake.requests, window.wake.active]), [requests, active]);
+  };
+  await page.goto(origin + '/');
+  await page.getByText('Работает без интернета').waitFor();
+  network.online = false;
+  await context.setOffline(true);
+  await page.goto(origin + '/clock/');
+  await primary.waitFor();
+  await check(0, 0);
+  await primary.tap();
+  await check(1, 1);
+  await page.evaluate(() => window.wake.revoke());
+  await page.clock.fastForward(1100);
+  await check(2, 1);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pagehide'));
+  });
+  await page.clock.fastForward(30000);
+  await check(2, 0);
+  await page.evaluate(() => {
+    delete document.hidden;
+    window.dispatchEvent(new Event('pageshow'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+  });
+  await check(3, 1);
+  await page.locator('.white.active').tap();
+  await check(3, 1);
+  await primary.tap();
+  await page.clock.fastForward(30000);
+  await check(3, 0);
+
+  // The system can refuse the initial request or grant it only after the user pauses.
+  await page.evaluate(() => { window.wake.deny = true; });
+  await primary.tap();
+  for (const delay of [1100, 4100, 15100, 30000]) await page.clock.fastForward(delay);
+  await check(7, 0);
+  await page.evaluate(() => { window.wake.deny = false; window.wake.hold = true; });
+  await page.locator('.black.active').tap();
+  await check(8, 0);
+  await primary.tap();
+  await page.evaluate(() => { window.wake.hold = false; window.wake.resolve(); });
+  await page.clock.fastForward(30000);
+  await check(8, 0);
+  await primary.tap();
+  await check(9, 1);
+  await page.clock.fastForward(310000);
+  await page.locator('.white.out').waitFor();
+  await check(9, 0);
+});
+
 test('offline openings wait for a new launch and are removed only after API confirmation', async t => {
   const { page, context, network, origin } = await setup(t);
   const requests = [];

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import '../registerClock';
 import '../i18n';
 import { expired, formatTime, newGame, other, pause, press, remainingTime, restore, save, type Color, type Game } from './clock';
+import { useScreenAwake } from './useScreenAwake';
 import { syncClockOpens } from './opens';
 import { OfflineHome } from './OfflineHome';
 import { SettingsSheet } from './SettingsSheet';
@@ -61,28 +62,6 @@ function Player({ color, game, now, hit }: {
       <span className="brand" aria-hidden="true">chesson.me</span>
     </button>
   );
-}
-
-function useScreenAwake(running: boolean) {
-  useEffect(() => {
-    if (!running || !navigator.wakeLock) return;
-    let disposed = false;
-    let lock: WakeLockSentinel | undefined;
-    async function acquire() {
-      if (document.hidden || (lock && !lock.released)) return;
-      try {
-        lock = await navigator.wakeLock.request('screen');
-        if (disposed) void lock.release();
-      } catch { /* Power-saving mode can prevent wake locks. */ }
-    }
-    void acquire();
-    document.addEventListener('visibilitychange', acquire);
-    return () => {
-      disposed = true;
-      document.removeEventListener('visibilitychange', acquire);
-      void lock?.release();
-    };
-  }, [running]);
 }
 
 function Clock() {
