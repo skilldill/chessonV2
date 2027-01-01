@@ -103,6 +103,7 @@ function getResultMessageFromGameState(gameState: GameState) {
 
 export const useRoomWS = (roomId: string, watchOnly = false) => {
     const watching = useRef(watchOnly);
+    const watchSuspended = useRef(false);
     const [watchUnavailable, setWatchUnavailable] = useState(false);
     const disposed = useRef(false);
     const refWS = useRef<WebSocket | null>(null);
@@ -144,9 +145,12 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
     const applyGameState = (nextGameState: GameState) => {
         if (nextGameState.isSpectator) {
             watching.current = true;
+            // A spectator is live only once the server has supplied the current board.
+            watchSuspended.current = document.hidden;
+            setIsConnected(!watchSuspended.current);
             if (nextGameState.gameEnded) {
                 disconnect();
-            } else if (nextGameState.spectatorPaused) {
+            } else if (watchSuspended.current || nextGameState.spectatorPaused) {
                 // A disconnected player pauses the room clock and its heartbeat.
                 clearConnectionCheck();
             } else {
@@ -313,7 +317,17 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
         }, 5000);
     };
 
+    const closeSocket = () => {
+        const socket = refWS.current;
+        if (!socket) return;
+        // Queued events from the old stream must not overwrite the next snapshot.
+        refWS.current = null;
+        socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
+        socket.close(1000);
+    };
+
     const handleReconnection = () => {
+        if (watchSuspended.current) return;
         // Предотвращаем множественные одновременные попытки переподключения
         if (isReconnectingRef.current) {
             return;
@@ -339,11 +353,7 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
         reconnectAttemptsRef.current += 1;
         console.log(`Reconnection attempt ${reconnectAttemptsRef.current}/5`);
 
-        // Закрываем текущее соединение если оно есть
-        if (refWS.current) {
-            refWS.current.onclose = null; // Отключаем обработчик чтобы избежать рекурсии
-            refWS.current.close();
-        }
+        closeSocket();
 
         // Пытаемся переподключиться через экспоненциальную задержку
         const delay = Math.min(1000 * Math.pow(2, reconnectAttemptsRef.current - 1), 10000);
@@ -351,7 +361,8 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
         // @ts-ignore
         reconnectTimeoutRef.current = setTimeout(async () => {
             isReconnectingRef.current = false;
-            await connectToRoom(userCredentialsRef.current!, true);
+            if (watchSuspended.current || !userCredentialsRef.current) return;
+            await connectToRoom(userCredentialsRef.current, true);
         }, delay);
     };
 
@@ -360,9 +371,7 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
         // Сохраняем учетные данные для переподключения
         userCredentialsRef.current = { userName, avatar };
         
-        if (refWS.current?.readyState === WebSocket.OPEN) {
-            refWS.current.close();
-        }
+        closeSocket();
 
         let wsUrl: string;
         if (watching.current) {
@@ -399,7 +408,7 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
         refWS.current = new WebSocket(wsUrl);
         
         refWS.current.onopen = () => {
-            setIsConnected(true);
+            if (!watching.current) setIsConnected(true);
             setConnectionLost(false);
             reconnectAttemptsRef.current = 0; // Сбрасываем счетчик попыток при успешном подключении
             isReconnectingRef.current = false; // Сбрасываем флаг переподключения
@@ -427,6 +436,7 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
         refWS.current.onmessage = (event) => {
             try {
                 const data: WSServerMessage = JSON.parse(event.data);
+                if (watchSuspended.current && !data.gameState?.gameEnded && data.type !== "roomExpired") return;
                 handleMessage(data);
             } catch (error) {
                 console.error('Error parsing message:', error);
@@ -441,15 +451,46 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
             reconnectTimeoutRef.current = null;
         }
         reconnectAttemptsRef.current = 0;
+        isReconnectingRef.current = false;
         userCredentialsRef.current = null;
-        if (refWS.current) {
-            refWS.current.close(1000, 'User disconnect'); // 1000 = нормальное закрытие
-        }
+        closeSocket();
+        setIsConnected(false);
     };
 
     useEffect(() => {
         disposed.current = false;
+
+        // A locked phone can keep the socket open while suspending rendering and timers.
+        // On return, use a fresh spectator stream even if nobody has made another move.
+        const suspendWatch = () => {
+            if (!watching.current || !userCredentialsRef.current) return;
+            watchSuspended.current = true;
+            setIsConnected(false);
+            clearConnectionCheck();
+        };
+        const resumeWatch = () => {
+            if (document.hidden || !watching.current || !userCredentialsRef.current) return;
+            watchSuspended.current = false;
+            disconnect();
+            setConnectionLost(false);
+            void connectToRoom({ userName: "", avatar: "" }, true);
+        };
+        const onVisibility = () => {
+            if (document.hidden) suspendWatch();
+            else if (watchSuspended.current) resumeWatch();
+        };
+        const onOnline = () => {
+            if (!refWS.current || refWS.current.readyState >= WebSocket.CLOSING) resumeWatch();
+        };
+        document.addEventListener("visibilitychange", onVisibility);
+        window.addEventListener("pagehide", suspendWatch);
+        window.addEventListener("pageshow", onVisibility);
+        window.addEventListener("online", onOnline);
         return () => {
+            document.removeEventListener("visibilitychange", onVisibility);
+            window.removeEventListener("pagehide", suspendWatch);
+            window.removeEventListener("pageshow", onVisibility);
+            window.removeEventListener("online", onOnline);
             disposed.current = true;
             disconnect();
         };

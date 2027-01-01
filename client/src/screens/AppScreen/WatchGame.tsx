@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChessBoard } from "react-chessboard-ui";
+import { ChessBoard, FENtoGameState } from "react-chessboard-ui";
 import { getChessboardConfig } from "../../components/ChessBoardConfigs/ChessBoardConfigs";
 import { useAppearance } from "../../hooks/useAppearance";
 import type { ChessColor, GameState, MoveData } from "../../types";
@@ -13,9 +13,65 @@ function moveLabel(move: MoveData) {
 
 const ignore = () => {};
 
-// Server FEN also covers joining mid-game, rollbacks and missed moves after reconnect.
-const WatchBoard = memo(function WatchBoard({ fen, last }: { fen: string; last?: MoveData }) {
+type BoardProps = { fen: string; moves: MoveData[] };
+type Position = {
+  fen: string;
+  ply: number;
+  baseFen: string;
+  reset: number;
+  change?: { move: MoveData; withTransition: true };
+};
+
+function advance(previous: Position, fen: string, moves: MoveData[]): Position {
+  const ply = moves.length;
+  const last = moves[ply - 1];
+  const snapshot = { fen, ply, baseFen: fen, reset: previous.reset + 1 };
+
+  // Only animate a direct continuation. Rollbacks, missed moves and corrections
+  // must start from the server position, even when it matches the original FEN.
+  if (ply !== previous.ply + 1 || last?.FEN !== fen ||
+      (previous.ply > 0 && moves[ply - 2]?.FEN !== previous.fen)) return snapshot;
+
+  const { from, to } = last;
+  const before = FENtoGameState(previous.fen).boardState;
+  const source = before[from[1]]?.[from[0]]?.figure;
+  if (!source) return snapshot;
+  // The widget tracks en passant reliably only if it saw the preceding double step.
+  const enPassant = source.type === "pawn" && from[0] !== to[0] && !before[to[1]]?.[to[0]]?.figure;
+  if (enPassant && !previous.change) return snapshot;
+
+  const promotion = source.type === "pawn" && (to[1] === 0 || to[1] === 7);
+  const piece = promotion ? FENtoGameState(fen).boardState[to[1]]?.[to[0]]?.figure : source;
+  if (!piece) return snapshot;
+  const move: MoveData = {
+    from: [...from], to: [...to], FEN: fen,
+    figure: { type: piece.type, color: piece.color },
+    type: promotion ? "transform" : undefined,
+  };
+  return { ...previous, fen, ply, change: { move, withTransition: true } };
+}
+
+function WatchPosition({ fen, moves, size }: BoardProps & { size: number }) {
   const { chessboardTheme } = useAppearance();
+  const [position, setPosition] = useState<Position>(() => ({
+    fen, ply: moves.length, baseFen: fen, reset: 0,
+  }));
+  if (position.ply !== moves.length || position.fen !== fen) {
+    setPosition(advance(position, fen, moves));
+  }
+  const config = useMemo(() => ({
+    ...getChessboardConfig(chessboardTheme), squareSize: size, showMovesTrail: false,
+  }), [size, chessboardTheme]);
+  const last = moves[moves.length - 1];
+
+  return (
+    <ChessBoard key={position.reset} viewOnly FEN={position.baseFen} change={position.change}
+      config={config} onChange={ignore} onEndGame={ignore}
+      moveHighlight={last ? [last.from, last.to] : undefined} />
+  );
+}
+
+const WatchBoard = memo(function WatchBoard({ fen, moves }: BoardProps) {
   const container = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(0);
   useEffect(() => {
@@ -23,14 +79,10 @@ const WatchBoard = memo(function WatchBoard({ fen, last }: { fen: string; last?:
     observer.observe(container.current!);
     return () => observer.disconnect();
   }, []);
-  const config = useMemo(() => ({
-    ...getChessboardConfig(chessboardTheme), squareSize: size, showMovesTrail: false,
-  }), [size, chessboardTheme]);
 
   return (
     <div ref={container} className="pointer-events-none mx-auto flex aspect-square w-full justify-center overflow-hidden rounded-lg">
-      {size > 0 && <ChessBoard viewOnly FEN={fen} config={config} onChange={ignore} onEndGame={ignore}
-        moveHighlight={last ? [last.from, last.to] : undefined} />}
+      {size > 0 && <WatchPosition fen={fen} moves={moves} size={size} />}
     </div>
   );
 });
@@ -39,7 +91,7 @@ type Props = { game: GameState; unavailable: boolean; connected: boolean; failed
 
 export function WatchGame({ game, unavailable, connected, failed }: Props) {
   const { t } = useTranslation();
-  const ready = game.isSpectator && game.gameStarted;
+  const ready = game.isSpectator && game.gameStarted && (connected || game.gameEnded);
   const live = ready && connected && !game.spectatorPaused && !game.gameEnded;
   const winner = game.gameResult?.winColor;
   const result = winner === "white" ? t("watch.whiteWins") : winner === "black" ? t("watch.blackWins") : t("profile.draw");
@@ -80,7 +132,7 @@ export function WatchGame({ game, unavailable, connected, failed }: Props) {
         </header>
         {ready && !unavailable && <>
           {player("black")}
-          <WatchBoard fen={game.currentFEN} last={game.moveHistory[game.moveHistory.length - 1]} />
+          <WatchBoard fen={game.currentFEN} moves={game.moveHistory} />
           {player("white")}
         </>}
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm">

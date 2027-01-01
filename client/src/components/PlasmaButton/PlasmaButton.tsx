@@ -177,7 +177,8 @@ export const PlasmaButton: React.FC<PlasmaButtonProps> = ({
 
   // Resize & DPR handling
   const setupCanvas = () => {
-    const canvas = canvasRef.current!;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
     // Internal render scale (downsample or upsample logic), at least 1.5x and capped
     const scale = Math.max(1.5, Math.min(2.25, dpr * 1.5));

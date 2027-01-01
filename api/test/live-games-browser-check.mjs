@@ -11,16 +11,18 @@ const errors = [];
 const saved = JSON.stringify({ playerName: 'Saved', gameId: 'other', avatar: '0' });
 async function open(app, path, clientId = 'Visitor') {
   const page = await browser.newPage({ locale: 'ru-RU', viewport: { width: app === 'mobile' ? 390 : 1280, height: 844 } });
-  page.on('pageerror', err => errors.push(err.message));
+  page.on('pageerror', err => errors.push(app + ' ' + (err.stack || err.message)));
   page.setDefaultTimeout(5000);
   await page.addInitScript(({ saved, clientId }) => {
     if (!localStorage.gameData) localStorage.setItem('gameData', saved);
     localStorage.setItem('wsClientId', clientId);
     window.roomConnections = 0;
+    window.watchConnections = 0;
     window.WebSocket = class extends WebSocket {
       constructor(url) {
         const { pathname, search } = new URL(url);
         if (pathname === '/ws/room') window.roomConnections++;
+        if (pathname === '/ws/watch') window.watchConnections++;
         super('ws://127.0.0.1:43192' + pathname + search);
       }
     };
@@ -81,6 +83,19 @@ try {
       await page.screenshot({ path: process.env.SHOTS + '/' + name + '.png' });
     }
   }
+  // Restoring an ordinary invite must reconnect the third visitor read-only.
+  // Restoring a seated player should not trigger a spectator connection.
+  for (const page of [guest, mobile]) {
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    assert.equal(await page.evaluate(() => window.roomConnections), 1);
+  }
+  assert.equal(await mobile.evaluate(() => window.watchConnections), 0);
+  assert.equal(await guest.evaluate(() => window.watchConnections), 1);
+  await guest.getByText('Прямой эфир').waitFor();
+  await guest.getByText(/e4/).waitFor();
   await mobile.reload();
   await copy.waitFor();
   await mobile.waitForTimeout(300);
