@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Types } from 'mongoose';
-import { gameStats, localDays, puzzleStats } from '../utils/profileStats';
+import { gameFinish, gameStats, localDays, puzzleStats } from '../utils/profileStats';
 import type { IGame } from '../models/Game';
 
 const user = new Types.ObjectId();
@@ -40,6 +40,9 @@ describe('profile', () => {
   test('clock expiry, resignation and two queens elimination have distinct semantics', () => {
     const row = game('2026-03-15T04:00Z', 'black', 'win', false);
     const result = { winColor: 'black', resultType: 'resignation' } as const;
+    expect(gameFinish({ result: { ...result, reason: 'leave' } })).toBe('resignation');
+    expect(gameFinish({ result: { ...result, reason: 'disconnect' } })).toBe('disconnect');
+    expect(gameFinish({ result: { resultType: 'draw', reason: 'disconnect' } })).toBe('draw');
     const stats = gameStats([
       { ...row, result, timer: { ...row.timer, whiteTime: -1 } },
       { ...row, result },

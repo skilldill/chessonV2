@@ -73,6 +73,8 @@ function RoomSession({ roomId, watchOnly }: { roomId: string; watchOnly: boolean
     timer,
     resultMessage,
     offeredDraw,
+    drawDeclines,
+    claimAbsence,
     connectionLost,
 
     connectToRoom,
@@ -140,6 +142,8 @@ function RoomSession({ roomId, watchOnly }: { roomId: string; watchOnly: boolean
         resultMessage={resultMessage}
         onSendDrawOffer={sendDrawOffer}
         offeredDraw={offeredDraw}
+        drawDeclines={drawDeclines}
+        onClaimAbsence={claimAbsence}
         connectionLost={connectionLost}
         roomId={roomId}
       />

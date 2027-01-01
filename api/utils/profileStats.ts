@@ -25,6 +25,7 @@ export function gameTimeControl(game: Pick<GameRow, 'timer'>, color: 'white' | '
 
 export function gameFinish({ result, gameMode, timer }: Pick<GameRow, 'result' | 'gameMode' | 'timer'>) {
   if (result.resultType === 'mat' && gameMode === 'twoQueens') return 'elimination';
+  if (result.reason === 'disconnect' && result.winColor) return 'disconnect';
   // Clock expiry is stored as resignation with a negative clock for the loser.
   if (result.resultType === 'resignation') {
     const remaining = result.winColor === 'white' ? timer?.blackTime : timer?.whiteTime;

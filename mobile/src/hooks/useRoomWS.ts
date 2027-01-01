@@ -133,6 +133,8 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
     
     const [resultMessage, setResultMessage] = useState<string>();
     const [offeredDraw, setOfferedDraw] = useState(false);
+    const [drawDeclines, setDrawDeclines] = useState(0);
+    const [claimableSince, setClaimableSince] = useState<number>();
     const [connectionLost, setConnectionLost] = useState<boolean>(false);
 
     // Синхронизируем currentColorMove с gameState.currentColor
@@ -157,6 +159,9 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
                 startConnectionCheck();
             }
         }
+        if (nextGameState.gameEnded) setClaimableSince(undefined);
+        const offer = nextGameState.drawOffer;
+        setOfferedDraw(!nextGameState.gameEnded && offer?.status === 'pending' && offer.to === nextGameState.player?.userId);
         setGameState(nextGameState);
         setMovesHistory(nextGameState.moveHistory);
         setCurrentColorMove(nextGameState.currentColor as FigureColor);
@@ -178,6 +183,7 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
         switch (data.type) {
             case 'connection':
             case 'reconnection':
+                setClaimableSince(undefined);
                 if (data.userColor) {
                     setUserColor(data.userColor);
                 }
@@ -241,6 +247,15 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
                 }
                 break;
 
+            case 'drawDeclined':
+                setDrawDeclines(count => count + 1);
+                break;
+
+            case 'opponentReturned':
+            case 'claimUnavailable':
+                setClaimableSince(undefined);
+                break;
+
             case 'drawOffer':
                 setOfferedDraw(true);
                 break;
@@ -255,6 +270,7 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
                 break;
 
             case 'timerTick':
+                setClaimableSince(data.claimableSince);
                 if (data.timer) {
                     setTimer(data.timer);
                     // Обновляем таймер в gameState тоже
@@ -419,6 +435,7 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
 
         refWS.current.onclose = (event) => {
             setIsConnected(false);
+            setClaimableSince(undefined);
             console.log('Disconnected from room', event.code, event.reason);
             clearConnectionCheck();
             
@@ -546,9 +563,13 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
         sendMessage({ type: 'drawOffer', action });
     };
 
-    const sendResignation = () => {
-        sendMessage({ type: 'resign' });
+    const sendResignation = (leave = false) => {
+        sendMessage({ type: 'resign', leave });
     };
+
+    const claimAbsence = isConnected && !gameState.gameEnded && claimableSince !== undefined
+        ? (outcome: 'win' | 'draw') => sendMessage({ type: 'absenceClaim', since: claimableSince, outcome })
+        : undefined;
 
     const sendAIHintRequest = () => {
         sendMessage({ type: 'hintAI' });
@@ -574,6 +595,8 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
         timer,
 
         offeredDraw,
+        drawDeclines,
+        claimAbsence,
         resultMessage,
 
         // Функции подключения

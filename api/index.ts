@@ -101,6 +101,7 @@ type CursorPosition = {
 };
 
 type GameResult = {
+    reason?: "leave" | "disconnect";
     resultType: "mat" | "pat" | "draw" | "resignation";
     winColor?: "white" | "black";
 };
@@ -161,6 +162,8 @@ type UserData = {
     wuid?: string;
     ws: ElysiaWS<any, any>;
     isConnected: boolean;
+    disconnectedAt?: number;
+    pendingDrawDecline?: boolean;
     color?: "white" | "black";
     cursorPosition?: CursorPosition;
     registeredUserId?: mongoose.Types.ObjectId; // ID зарегистрированного пользователя из базы данных
@@ -401,6 +404,18 @@ function isLiveGame(room: Room): boolean {
   return room.users.size === seats && Array.from(room.users.values()).every(user =>
     user.isConnected && user.ws.raw.readyState === WebSocket.OPEN
   );
+}
+
+const DISCONNECT_GRACE_MS = 20_000;
+
+// The timestamp identifies this particular absence. A later disconnect starts a new grace period.
+function claimableSince(room: Room, player: UserData) {
+  if (!room.gameState.gameStarted || room.gameState.gameEnded || room.botSettings?.enabled ||
+      room.users.size !== 2 || !player.color || !player.isConnected || player.ws.raw.readyState !== WebSocket.OPEN) return;
+  const opponent = getPlayerByColor(room, player.color === 'white' ? 'black' : 'white')?.[1];
+  if (!opponent || opponent.isConnected || opponent.disconnectedAt === undefined) return;
+  const since = Math.max(opponent.disconnectedAt, room.gameStartedAt?.getTime() ?? 0);
+  if (Date.now() - since >= DISCONNECT_GRACE_MS) return since;
 }
 
 function getOngoingGamesCount(): number {
@@ -2333,7 +2348,10 @@ function createRoomTimer(roomId: string) {
     if (!isLiveGame(room)) {
       // Keep the remaining player's socket alive without running down either clock.
       for (const player of room.users.values()) {
-        if (player.isConnected) player.ws.send({ type: "timerTick", timer: timerState, currentPlayer, time: Date.now() });
+        if (player.isConnected) player.ws.send({
+          type: "timerTick", timer: timerState, currentPlayer, time: Date.now(),
+          claimableSince: claimableSince(room, player),
+        });
       }
       return;
     }
@@ -5716,7 +5734,13 @@ app.ws('/ws/room', {
       steps: t.Number()
     }),
     t.Object({
-      type: t.Literal("resign")
+      type: t.Literal("resign"),
+      leave: t.Optional(t.Boolean())
+    }),
+    t.Object({
+      type: t.Literal("absenceClaim"),
+      since: t.Number(),
+      outcome: t.Union([t.Literal("win"), t.Literal("draw")])
     }),
     t.Object({
       type: t.Literal("timerTick")
@@ -5871,6 +5895,9 @@ app.ws('/ws/room', {
             gameState: getPersonalizedGameState(room, existingUserId),
             userColor: existingUserData?.color
           });
+          if (existingUserData?.pendingDrawDecline && !room.gameState.gameEnded) {
+            ws.send({ type: "drawDeclined" });
+          }
 
           // Отправляем текущее состояние таймера если игра идет
           if (room.gameState.gameStarted && !room.gameState.gameEnded && room.gameState.timer) {
@@ -5890,8 +5917,8 @@ app.ws('/ws/room', {
           syncSpectators(room);
           // Уведомляем других пользователей о возвращении
           for (const [id, userData] of room.users) {
-              if (id !== existingUserId) {
-                  userData.ws.send({ system: true, message: `${existingUserData?.userName || normalizedUserName} rejoined the room` });
+              if (id !== existingUserId && userData.isConnected) {
+                  userData.ws.send({ type: "opponentReturned", system: true, message: `${existingUserData?.userName || normalizedUserName} rejoined the room` });
               }
           }
 
@@ -6331,7 +6358,10 @@ app.ws('/ws/room', {
 
           // Обновляем состояние игры
           room.gameState.gameEnded = true;
-          room.gameState.gameResult = data.gameResult;
+          room.gameState.gameResult = {
+              resultType: data.gameResult.resultType,
+              winColor: data.gameResult.winColor,
+          };
           
     // Очищаем таймер комнаты
     clearRoomTimer(roomId);
@@ -6344,7 +6374,7 @@ app.ws('/ws/room', {
               if (userData.isConnected && userData.ws) {
                   userData.ws.send({
                       type: "gameResult",
-                      gameResult: data.gameResult,
+                      gameResult: room.gameState.gameResult,
                       from: senderUserData.userName,
                       userId: senderUserId,
                       gameState: getRecipientGameState(room, id, spectator),
@@ -6470,7 +6500,7 @@ app.ws('/ws/room', {
 
               // Отправляем предложение оппоненту
               const opponent = room.users.get(opponentUserId);
-              if (opponent && opponent.ws) {
+              if (opponent?.isConnected) {
                   opponent.ws.send({
                       type: "drawOffer",
                       action: "offer",
@@ -6556,11 +6586,14 @@ app.ws('/ws/room', {
 
               // Уведомляем отправителя предложения
               const offerSender = room.users.get(room.gameState.drawOffer.from);
-              if (offerSender && offerSender.ws) {
+              if (offerSender?.isConnected) {
                   offerSender.ws.send({
+                      type: "drawDeclined",
                       system: true,
                       message: `${senderUserData.userName} declined the draw offer`
                   });
+              } else if (offerSender) {
+                  offerSender.pendingDrawDecline = true;
               }
 
               // Уведомляем отклоняющего
@@ -6573,8 +6606,7 @@ app.ws('/ws/room', {
               room.gameState.drawOffer = undefined;
           }
 
-      } else if (data.type === "resign") {
-          // Сдача
+      } else if (data.type === "resign" || data.type === "absenceClaim") {
           if (!room.gameState.gameStarted) {
               ws.send({ system: true, message: "Game has not started yet" });
               return;
@@ -6585,45 +6617,44 @@ app.ws('/ws/room', {
               return;
           }
 
-          // Определяем победителя (противоположный цвет)
-          const winnerColor = senderUserData.color === "white" ? "black" : "white";
-
-          // Завершаем игру сдачей
-          room.gameState.gameEnded = true;
-          room.gameState.gameResult = {
-              resultType: "resignation",
-              winColor: winnerColor
-          };
-          
-    // Очищаем таймер комнаты
-    clearRoomTimer(roomId);
-
-          // Сохраняем игру в базу данных
-          saveGameToDatabase(room, roomId);
-
-          // Отправляем результат всем игрокам
-          for (const { id, userData, spectator } of getRoomRecipients(room)) {
-              if (userData.isConnected && userData.ws) {
-                  userData.ws.send({
-                      type: "gameResult",
-                      gameResult: room.gameState.gameResult,
-                      from: senderUserData.userName,
-                      userId: senderUserId,
-                      gameState: getRecipientGameState(room, id, spectator),
-                      time: Date.now()
-                  });
+          let result: GameResult;
+          if (data.type === "absenceClaim") {
+              const since = claimableSince(room, senderUserData);
+              if (since === undefined || since !== data.since) {
+                  ws.send({ type: "claimUnavailable" });
+                  return;
               }
+              result = data.outcome === "win"
+                  ? { resultType: "resignation", reason: "disconnect", winColor: senderUserData.color }
+                  : { resultType: "draw", reason: "disconnect" };
+          } else {
+              result = {
+                  resultType: "resignation",
+                  winColor: senderUserData.color === "white" ? "black" : "white",
+                  ...(data.leave && !room.botSettings?.enabled ? { reason: "leave" } : {}),
+              };
           }
 
-          // Отправляем системное сообщение
-          for (const { userData } of getRoomRecipients(room)) {
-              if (userData.isConnected && userData.ws) {
-                  userData.ws.send({
-                      system: true,
-                      message: `Resignation! ${winnerColor === "white" ? "White" : "Black"} wins!`,
-                      type: "gameEnd"
-                  });
-              }
+          room.gameState.gameEnded = true;
+          room.gameState.drawOffer = undefined;
+          room.gameState.gameResult = result;
+          clearRoomTimer(roomId);
+          void saveGameToDatabase(room, roomId);
+
+          const winner = result.winColor === "white" ? "White" : "Black";
+          const message = result.resultType === "draw" ? "Draw!"
+              : result.reason ? `Opponent left. ${winner} wins!` : `Resignation! ${winner} wins!`;
+          for (const { id, userData, spectator } of getRoomRecipients(room)) {
+              if (!userData.isConnected) continue;
+              userData.ws.send({
+                  type: "gameResult",
+                  gameResult: result,
+                  from: senderUserData.userName,
+                  userId: senderUserId,
+                  gameState: getRecipientGameState(room, id, spectator),
+                  time: Date.now()
+              });
+              userData.ws.send({ system: true, message, type: "gameEnd" });
           }
       }
   },
@@ -6660,6 +6691,7 @@ app.ws('/ws/room', {
       } else {
         if (userData.ws.raw === ws.raw) {
           userData.isConnected = false;
+          userData.disconnectedAt = Date.now();
         }
       }
     }

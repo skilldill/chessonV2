@@ -13,3 +13,24 @@
 .bounce {
     animation: bounce 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
+
+.popup {
+    position: absolute;
+    bottom: calc(50% + 32px);
+    z-index: 20;
+    color: white;
+    text-align: center;
+    background: rgb(9 9 14 / 90%);
+    border: 1px solid #364153;
+    backdrop-filter: blur(20px);
+    transform-origin: bottom center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .popup { animation: reveal .25s ease-out; }
+}
+
+@keyframes reveal {
+    from { transform: translateY(28px) scale(.5); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}

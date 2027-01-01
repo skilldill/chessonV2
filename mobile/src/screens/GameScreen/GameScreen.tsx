@@ -39,7 +39,7 @@ type GameScreenProps = {
   timer?: TimerState;
   onMove: (moveData: MoveData) => void;
   onSendCursorPosition: (position: CursorPosition) => void;
-  onSendResignation: () => void;
+  onSendResignation: (leave?: boolean) => void;
   onSendGameResult: (gameResult: GameResult) => void;
   onSendDrawOffer: (action: 'offer' | 'accept' | 'decline') => void;
   onSendAIHintRequest: () => void;
@@ -48,6 +48,8 @@ type GameScreenProps = {
 
   resultMessage?: string;
   offeredDraw?: boolean;
+  drawDeclines: number;
+  onClaimAbsence?: (outcome: 'win' | 'draw') => void;
   connectionLost?: boolean;
   roomId?: string;
 }
@@ -69,6 +71,8 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
   resultMessage,
   offeredDraw,
+  drawDeclines,
+  onClaimAbsence,
   connectionLost = false,
   roomId,
 }) => {
@@ -94,7 +98,20 @@ const GameScreen: React.FC<GameScreenProps> = ({
     initialPlayerTime,
   } = useTimers({ timer, playerColor, gameState });
   const gameIsFinished = Boolean(resultMessage) || gameState.gameEnded;
-  const visibleResultMessage = resultMessage || (gameState.gameEnded ? t("results.gameOver") : undefined);
+  const result = gameState.gameResult;
+  const won = result?.winColor === playerColor;
+  let visibleResultMessage = resultMessage || (gameState.gameEnded ? t("results.gameOver") : undefined);
+  if (result?.reason === "leave" && won) {
+    visibleResultMessage = t("game.opponentLeftVoluntarily");
+  } else if (result?.reason === "disconnect") {
+    visibleResultMessage = result.resultType === "draw"
+      ? t("game.absenceDraw")
+      : t(won ? "game.absenceWin" : "game.absenceLoss");
+  }
+
+  useEffect(() => {
+    if (drawDeclines) setGameControlsNotify({ text: t("game.drawDeclined") });
+  }, [drawDeclines, t]);
   const isAnalysisExcluded = gameState.excludedFromAnalysis === true || gameState.gameMode === "twoQueens" || gameState.gameType === "twoQueens";
 
   // Отслеживаем позицию курсора
@@ -118,7 +135,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
   }
 
   const handleQuitGame = () => {
-    onSendResignation();
+    if (!gameIsFinished) onSendResignation(true);
     removeGameData();
     window.location.href = '/';
   };
@@ -350,11 +367,6 @@ const GameScreen: React.FC<GameScreenProps> = ({
   return (
     <div className="grid grid-rows-[1fr_56px] h-full"  style={{ height: window.innerHeight }}>
       <div className="flex flex-col h-full justify-center">
-        {/* <DrawOfferActions
-                offeredDraw={offeredDraw}
-                onAcceptDraw={() => onSendDrawOffer('accept')}
-                onDeclineDraw={() => onSendDrawOffer('decline')}
-            /> */}
         <ResultsActions
           message={visibleResultMessage}
           onClose={handleCloseResults}
@@ -430,11 +442,12 @@ const GameScreen: React.FC<GameScreenProps> = ({
           key={visibleResultMessage}
           isNotActive={gameIsFinished}
           loading={waitAIhint}
-          notify={gameControlsNotify}
+          notify={gameIsFinished ? undefined : gameControlsNotify}
           controls={actualMagicButtonControls()}
           notActiveControls={actualNotActiveMagicButtonControls()}
           highlightsControls={actualMagicButtonControls()}
           offeredDraw={offeredDraw}
+          onClaimAbsence={onClaimAbsence}
           onAcceptDraw={() => onSendDrawOffer('accept')}
           onDeclineDraw={() => onSendDrawOffer('decline')}
         />

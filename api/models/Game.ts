@@ -33,6 +33,7 @@ export interface IGame extends Document {
   result: {
     resultType: "mat" | "pat" | "draw" | "resignation";
     winColor?: "white" | "black";
+    reason?: "leave" | "disconnect";
   };
   gameMode?: "standard" | "twoQueens";
   vsBot?: boolean;
@@ -139,6 +140,7 @@ const GameSchema = new Schema<IGame>(
         enum: ["mat", "pat", "draw", "resignation"],
         required: true
       },
+      reason: { type: String, enum: ["leave", "disconnect"] },
       winColor: {
         type: String,
         enum: ["white", "black"],

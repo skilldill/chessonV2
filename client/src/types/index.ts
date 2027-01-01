@@ -27,6 +27,7 @@ export interface CursorPosition {
 export type GameResultType = "mat" | "pat" | "draw" | "resignation";
 
 export interface GameResult {
+  reason?: "leave" | "disconnect";
   resultType: GameResultType;
   winColor?: ChessColor;
 }
@@ -97,13 +98,15 @@ export type WSClientMessage =
   | { type: "rollback"; steps: number }
   | { type: "gameResult"; gameResult: GameResult }
   | { type: "drawOffer"; action: "offer" | "accept" | "decline" }
-  | { type: "resign" };
+  | { type: "absenceClaim"; since: number; outcome: "win" | "draw" }
+  | { type: "resign"; leave?: boolean };
 
 // Типы для WebSocket сообщений от сервера
 export interface WSServerMessage {
+  claimableSince?: number;
   system?: boolean;
   message?: string;
-  type?: "connection" | "reconnection" | "gameStart" | "gameEnd" | "message" | "move" | "cursor" | "hintAI" | "gameResult" | "drawOffer" | "timerTick" | "roomExpired" | "rateLimitExceeded";
+  type?: "connection" | "reconnection" | "gameStart" | "gameEnd" | "message" | "move" | "cursor" | "hintAI" | "gameResult" | "drawOffer" | "drawDeclined" | "opponentReturned" | "claimUnavailable" | "timerTick" | "roomExpired" | "rateLimitExceeded";
   userColor?: ChessColor;
   opponentColor?: ChessColor;
   gameState?: GameState;

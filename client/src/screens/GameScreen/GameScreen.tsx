@@ -41,7 +41,7 @@ type GameScreenProps = {
     opponentCursor?: CursorPosition;
     onMove: (moveData: MoveData) => void;
     onSendCursorPosition: (position: CursorPosition) => void;
-    onSendResignation: () => void;
+    onSendResignation: (leave?: boolean) => void;
     onSendGameResult: (gameResult: GameResult) => void;
     onSendDrawOffer: (action: 'offer' | 'accept' | 'decline') => void;
     onSendAIHintRequest: () => void;
@@ -50,6 +50,8 @@ type GameScreenProps = {
 
     resultMessage?: string;
     offeredDraw?: boolean;
+    drawDeclines: number;
+    onClaimAbsence?: (outcome: 'win' | 'draw') => void;
     connectionLost?: boolean;
     roomId?: string;
 }
@@ -72,6 +74,8 @@ export const GameScreen: React.FC<GameScreenProps> = memo(({
 
     resultMessage,
     offeredDraw,
+    drawDeclines,
+    onClaimAbsence,
     connectionLost = false,
     roomId,
 }) => {
@@ -99,7 +103,20 @@ export const GameScreen: React.FC<GameScreenProps> = memo(({
         initialPlayerTime,
     } = useTimers({ timer, playerColor, gameState });
     const gameIsFinished = Boolean(resultMessage) || gameState.gameEnded;
-    const visibleResultMessage = resultMessage || (gameState.gameEnded ? t("results.gameOver") : undefined);
+    const result = gameState.gameResult;
+    const won = result?.winColor === playerColor;
+    let visibleResultMessage = resultMessage || (gameState.gameEnded ? t("results.gameOver") : undefined);
+    if (result?.reason === "leave" && won) {
+        visibleResultMessage = t("game.opponentLeftVoluntarily");
+    } else if (result?.reason === "disconnect") {
+        visibleResultMessage = result.resultType === "draw"
+            ? t("game.absenceDraw")
+            : t(won ? "game.absenceWin" : "game.absenceLoss");
+    }
+
+    useEffect(() => {
+        if (drawDeclines) setGameControlsNotify({ text: t("game.drawDeclined") });
+    }, [drawDeclines, t]);
     const isAnalysisExcluded = gameState.excludedFromAnalysis === true || gameState.gameMode === "twoQueens" || gameState.gameType === "twoQueens";
 
     // Отслеживаем позицию курсора
@@ -125,7 +142,7 @@ export const GameScreen: React.FC<GameScreenProps> = memo(({
     }
 
     const handleQuitGame = () => {
-        onSendResignation();
+        if (!gameIsFinished) onSendResignation(true);
         removeGameData();
         window.location.href = '/';
     };
@@ -278,7 +295,7 @@ export const GameScreen: React.FC<GameScreenProps> = memo(({
         resignControl,
         {
             content: <img src={CrossMarkRedPNG} alt={t('game.controls.quitGame')} height={18} width={18} />,
-            onClick: () => onSendDrawOffer('offer'),
+            onClick: () => handleQuitGame(),
             tooltip: t('game.controls.leave'),
             approveText: t('game.confirm.leave'),
         },
@@ -359,11 +376,6 @@ export const GameScreen: React.FC<GameScreenProps> = memo(({
         <div
             className={`bg-back-primary grid h-screen items-center relative ${gridColsClass}`}
         >
-            {/* <DrawOfferActions
-                offeredDraw={offeredDraw}
-                onAcceptDraw={() => onSendDrawOffer('accept')}
-                onDeclineDraw={() => onSendDrawOffer('decline')}
-            /> */}
             {roomId && !gameIsFinished && (
                 <div className="fixed left-3 top-3 z-30">
                     <WatchLink roomId={roomId} />
@@ -465,13 +477,13 @@ export const GameScreen: React.FC<GameScreenProps> = memo(({
                         key={visibleResultMessage}
                         isNotActive={gameIsFinished}
                         loading={waitAIhint}
-                        notify={gameControlsNotify}
+                        notify={gameIsFinished ? undefined : gameControlsNotify}
                         controls={actualMagicButtonControls()}
                         notActiveControls={actualNotActiveMagicButtonControls()}
                         highlightsControls={actualMagicButtonControls()}
 
-                        // Пока что так, позже сделаю лучше
                         offeredDraw={offeredDraw}
+                        onClaimAbsence={onClaimAbsence}
                         onAcceptDraw={() => onSendDrawOffer('accept')}
                         onDeclineDraw={() => onSendDrawOffer('decline')}
                     />
