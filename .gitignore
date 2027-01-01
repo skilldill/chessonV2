@@ -24,3 +24,7 @@ build/
 
 # Docker volumes
 docker-volumes/ 
+
+# Server and local admin credentials
+/.env
+/admin/.env

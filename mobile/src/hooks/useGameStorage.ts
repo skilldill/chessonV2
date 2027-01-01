@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 type StorageGameData = {
     playerName: string;
@@ -6,28 +6,29 @@ type StorageGameData = {
     gameId: string;
 }
 
+function readGameData(): StorageGameData | undefined {
+    try {
+        const raw = localStorage.getItem('gameData');
+        return raw ? JSON.parse(raw) : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
 export const useGameStorage = () => {
-    const [storageGameData, setStorageGameData] = useState<StorageGameData>();
+    // The first render must already know about a saved seat to avoid a second guest join.
+    const [storageGameData, setStorageGameData] = useState(readGameData);
 
     const saveGameData = (data: StorageGameData) => {
         localStorage.setItem('gameData', JSON.stringify(data));
     }
 
-    const removeGameData = () => localStorage.removeItem('gameData');
+    const removeGameData = () => {
+        localStorage.removeItem('gameData');
+        setStorageGameData(undefined);
+    };
 
-    const fetchGameData = () => {
-        const gameData = localStorage.getItem('gameData');
-
-        if (!gameData) return;
-        
-        const parsedData = JSON.parse(gameData);
-
-        setStorageGameData(parsedData);
-    }
-
-    useEffect(() => {
-        fetchGameData();
-    }, []);
+    const fetchGameData = () => setStorageGameData(readGameData());
 
     return { storageGameData, saveGameData, fetchGameData, removeGameData };
 }

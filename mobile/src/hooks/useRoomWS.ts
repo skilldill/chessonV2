@@ -101,7 +101,10 @@ function getResultMessageFromGameState(gameState: GameState) {
     return "Game over";
 }
 
-export const useRoomWS = (roomId: string) => {
+export const useRoomWS = (roomId: string, watchOnly = false) => {
+    const watching = useRef(watchOnly);
+    const [watchUnavailable, setWatchUnavailable] = useState(false);
+    const disposed = useRef(false);
     const refWS = useRef<WebSocket | null>(null);
     const reconnectAttemptsRef = useRef<number>(0);
     const reconnectTimeoutRef = useRef<number | null>(null);
@@ -111,7 +114,7 @@ export const useRoomWS = (roomId: string) => {
     const connectionCheckIntervalRef = useRef<number | null>(null);
     const isReconnectingRef = useRef<boolean>(false);
     const authTokenRef = useRef<string | null>(null);
-    const clientIdRef = useRef<string>(getOrCreateWsClientId());
+    const clientIdRef = useRef<string>(watchOnly ? "" : getOrCreateWsClientId());
     
     const [gameState, setGameState] = useState<GameState>(INITIAL_GAME_STATE);
     const [currentColorMove, setCurrentColorMove] = useState<FigureColor>();
@@ -139,6 +142,17 @@ export const useRoomWS = (roomId: string) => {
     }, [gameState.currentColor]);
 
     const applyGameState = (nextGameState: GameState) => {
+        if (nextGameState.isSpectator) {
+            watching.current = true;
+            if (nextGameState.gameEnded) {
+                disconnect();
+            } else if (nextGameState.spectatorPaused) {
+                // A disconnected player pauses the room clock and its heartbeat.
+                clearConnectionCheck();
+            } else {
+                startConnectionCheck();
+            }
+        }
         setGameState(nextGameState);
         setMovesHistory(nextGameState.moveHistory);
         setCurrentColorMove(nextGameState.currentColor as FigureColor);
@@ -168,6 +182,13 @@ export const useRoomWS = (roomId: string) => {
                         setUserColor(undefined);
                     }
                     applyGameState(data.gameState);
+                }
+                break;
+
+            case 'roomExpired':
+                if (watching.current) {
+                    setWatchUnavailable(true);
+                    disconnect();
                 }
                 break;
 
@@ -313,6 +334,7 @@ export const useRoomWS = (roomId: string) => {
             return;
         }
 
+        if (watching.current) setIsConnected(false);
         isReconnectingRef.current = true;
         reconnectAttemptsRef.current += 1;
         console.log(`Reconnection attempt ${reconnectAttemptsRef.current}/5`);
@@ -334,6 +356,7 @@ export const useRoomWS = (roomId: string) => {
     };
 
     const connectToRoom = async ({ userName, avatar }: { userName: string, avatar: string }, isReconnect = false) => {
+        if (disposed.current) return;
         // Сохраняем учетные данные для переподключения
         userCredentialsRef.current = { userName, avatar };
         
@@ -341,31 +364,38 @@ export const useRoomWS = (roomId: string) => {
             refWS.current.close();
         }
 
-        // Получаем токен для авторизованных пользователей
-        let wsUrl = `${WS_URL}?roomId=${roomId}&userName=${encodeURIComponent(userName)}&avatar=${encodeURIComponent(avatar)}&clientId=${encodeURIComponent(clientIdRef.current)}`;
-        wsUrl += `&wuid=${encodeURIComponent(getPlayerWuid(clientIdRef.current))}`;
-        
-        // Если токен еще не получен или это не переподключение, пытаемся получить токен
-        if (!authTokenRef.current && !isReconnect) {
-            try {
-                const response = await fetch(`${API_PREFIX}/auth/ws-token`, {
-                    credentials: "include",
-                });
-                const data = await response.json();
-                if (data.success && data.token) {
-                    authTokenRef.current = data.token;
+        let wsUrl: string;
+        if (watching.current) {
+            const url = new URL("/ws/watch", WS_URL);
+            url.searchParams.set("roomId", roomId);
+            wsUrl = url.href;
+        } else {
+            // Получаем токен для авторизованных пользователей
+            wsUrl = `${WS_URL}?roomId=${encodeURIComponent(roomId)}&userName=${encodeURIComponent(userName)}&avatar=${encodeURIComponent(avatar)}&clientId=${encodeURIComponent(clientIdRef.current)}`;
+            wsUrl += `&wuid=${encodeURIComponent(getPlayerWuid(clientIdRef.current))}`;
+
+            // Если токен еще не получен или это не переподключение, пытаемся получить токен
+            if (!authTokenRef.current && !isReconnect) {
+                try {
+                    const response = await fetch(`${API_PREFIX}/auth/ws-token`, {
+                        credentials: "include",
+                    });
+                    const data = await response.json();
+                    if (data.success && data.token) {
+                        authTokenRef.current = data.token;
+                    }
+                } catch (err) {
+                    // Игнорируем ошибки, пользователь может играть без авторизации
+                    console.log('Failed to get WS token, playing without auth:', err);
                 }
-            } catch (err) {
-                // Игнорируем ошибки, пользователь может играть без авторизации
-                console.log('Failed to get WS token, playing without auth:', err);
+            }
+
+            // Добавляем токен в URL если он есть
+            if (authTokenRef.current) {
+                wsUrl += `&authToken=${encodeURIComponent(authTokenRef.current)}`;
             }
         }
-
-        // Добавляем токен в URL если он есть
-        if (authTokenRef.current) {
-            wsUrl += `&authToken=${encodeURIComponent(authTokenRef.current)}`;
-        }
-
+        if (!userCredentialsRef.current) return;
         refWS.current = new WebSocket(wsUrl);
         
         refWS.current.onopen = () => {
@@ -384,7 +414,7 @@ export const useRoomWS = (roomId: string) => {
             clearConnectionCheck();
             
             // Если это не было намеренное закрытие (код 1000), пытаемся переподключиться
-            if (event.code !== 1000 && userCredentialsRef.current && reconnectAttemptsRef.current < 5) {
+            if ((watching.current || event.code !== 1000) && userCredentialsRef.current && reconnectAttemptsRef.current < 5) {
                 handleReconnection();
             }
         };
@@ -417,17 +447,16 @@ export const useRoomWS = (roomId: string) => {
         }
     };
 
-    // Очистка при размонтировании компонента
     useEffect(() => {
+        disposed.current = false;
         return () => {
-            clearConnectionCheck();
-            if (reconnectTimeoutRef.current) {
-                clearTimeout(reconnectTimeoutRef.current);
-            }
+            disposed.current = true;
+            disconnect();
         };
     }, []);
 
     const sendMessage = (message: WSClientMessage) => {
+        if (watching.current) return;
         if (refWS.current?.readyState === WebSocket.OPEN) {
             refWS.current.send(JSON.stringify(message));
         } else {
@@ -491,6 +520,7 @@ export const useRoomWS = (roomId: string) => {
     return {
         // Состояние
         isConnected,
+        watchUnavailable,
         connectionLost,
         gameState,
         currentColorMove,

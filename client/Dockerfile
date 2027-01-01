@@ -10,12 +10,22 @@ ARG NPM_REGISTRY
 
 COPY package.json package-lock.json ./
 
-RUN npm ci --registry="$NPM_REGISTRY" --include=dev --bin-links=true --no-audit --no-fund \
-  --fetch-retries=5 \
-  --fetch-retry-mintimeout=20000 \
-  --fetch-retry-maxtimeout=120000 \
-  --fetch-timeout=300000 && \
-  ./node_modules/.bin/tsc --version && \
+# Serialize downloads across client and mobile. Keep completed downloads even if npm ci fails.
+RUN --mount=type=cache,id=chesson-npm,target=/root/.npm,sharing=locked \
+  set -eo pipefail; \
+  install_dependencies() { \
+    npm ci --registry="$NPM_REGISTRY" --include=dev --bin-links=true --no-audit --no-fund \
+      --prefer-offline --maxsockets=5 \
+      --fetch-retries=5 --fetch-retry-mintimeout=20000 \
+      --fetch-retry-maxtimeout=120000 --fetch-timeout=300000; \
+  }; \
+  install_dependencies 2>&1 | tee /tmp/npm-ci.log || { \
+    grep -Eq 'ETIMEDOUT|ECONNRESET|EAI_AGAIN|ERR_SOCKET_TIMEOUT' /tmp/npm-ci.log || exit 1; \
+    echo "Download interrupted. Retrying npm ci in 5 seconds..."; \
+    sleep 5; \
+    install_dependencies; \
+  }; \
+  ./node_modules/.bin/tsc --version; \
   ./node_modules/.bin/vite --version
 
 COPY . .

@@ -3,13 +3,13 @@ import { adminRequest, API_BASE_URL, GAME_BASE_URL } from './api';
 import { DailyChartSection } from './DailyChartSection';
 import { GameAnalysesSection } from './GameAnalysesSection';
 import { PuzzleDeletionDialog, type BlockedPuzzle } from './PuzzleDeletionDialog';
+import { LiveGames, useLiveGames } from './LiveGames';
 import { TournamentsSection } from './TournamentsSection';
 
 type OverviewStats = {
   totalGames: number;
   quickPlayAttempts: number;
   gamesWithResult: number;
-  gamesWithoutResult: number;
   totalRegisteredUsers: number;
   totalGameAnalyses: number;
   uniqueAnalysisViewers: number;
@@ -70,8 +70,9 @@ type PuzzleImportResult = {
 };
 
 function App() {
-  const [activeTab, setActiveTab] = useState<'overview' | 'tournaments' | 'analyses' | 'puzzles' | 'users'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'live' | 'tournaments' | 'analyses' | 'puzzles' | 'users'>('overview');
   const [refreshKey, setRefreshKey] = useState(0);
+  const live = useLiveGames(refreshKey, activeTab === 'live');
   const [overview, setOverview] = useState<OverviewStats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [puzzles, setPuzzles] = useState<AdminPuzzle[]>([]);
@@ -436,6 +437,9 @@ function App() {
           <button className={activeTab === 'overview' ? 'tab active' : 'tab'} onClick={() => setActiveTab('overview')}>
             Overview
           </button>
+          <button className={activeTab === 'live' ? 'tab active' : 'tab'} onClick={() => setActiveTab('live')}>
+            Live games
+          </button>
           <button className={activeTab === 'puzzles' ? 'tab active' : 'tab'} onClick={() => setActiveTab('puzzles')}>
             Puzzles
           </button>
@@ -461,8 +465,10 @@ function App() {
             <h2>{overview?.totalGames ?? '-'}</h2>
           </article>
           <article className="stat-card">
-            <p>Games without result</p>
-            <h2>{overview?.gamesWithoutResult ?? '-'}</h2>
+            <p>Live games</p>
+            <h2>{live.games?.length ?? '–'}</h2>
+            <button className="btn" onClick={() => setActiveTab('live')}>View live games</button>
+            {live.failed && <small>Live count unavailable</small>}
           </article>
           <article className="stat-card">
             <p>Games with result</p>
@@ -482,6 +488,8 @@ function App() {
             <small>All attempts, including cancelled searches</small>
           </article>
         </section>
+
+        {activeTab === 'live' && <LiveGames {...live} />}
 
         {activeTab === 'overview' && <DailyChartSection kind="games" refreshKey={refreshKey} />}
         {activeTab === 'overview' && <DailyChartSection kind="players" refreshKey={refreshKey} />}

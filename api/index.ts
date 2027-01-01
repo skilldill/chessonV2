@@ -135,6 +135,7 @@ type GameState = {
     excludedFromPuzzles?: boolean;
     tournamentId?: string;
     isSpectator?: boolean;
+    spectatorPaused?: boolean;
     spectatorsCount?: number;
     currentFEN: string;
     moveHistory: MoveData[];
@@ -393,11 +394,19 @@ app.onAfterHandle(({ headers, set }) => {
   }
 });
 
+function isLiveGame(room: Room): boolean {
+  if (!room.gameState.gameStarted || room.gameState.gameEnded) return false;
+  const seats = room.botSettings?.enabled ? 1 : 2;
+  return room.users.size === seats && Array.from(room.users.values()).every(user =>
+    user.isConnected && user.ws.raw.readyState === WebSocket.OPEN
+  );
+}
+
 function getOngoingGamesCount(): number {
   let count = 0;
 
   for (const [, room] of rooms) {
-    if (room.gameState.gameStarted && !room.gameState.gameEnded) {
+    if (isLiveGame(room)) {
       count++;
     }
   }
@@ -2068,51 +2077,56 @@ function getPlayerByColor(room: Room, color: "white" | "black") {
     return Array.from(room.users.entries()).find(([, userData]) => userData.color === color);
 }
 
-function getSpectatorGameState(room: Room, spectatorId: string): GameState {
-    const withAIhints = room.gameState.withAIhints === true;
-    const manualBotRoom = isManualBotRoom(room);
-    const whitePlayer = getPlayerByColor(room, "white");
-    const blackPlayer = getPlayerByColor(room, "black");
-    const spectatorCount = ensureRoomSpectators(room).size;
+function spectatorPlayer(room: Room, color: PlayerInfo["color"]): PlayerInfo | undefined {
+    const seat = getPlayerByColor(room, color)?.[1];
+    if (seat) return { userId: color, color, userName: seat.userName, avatar: seat.avatar };
+    const bot = room.botSettings;
+    if (bot?.enabled && bot.color === color) {
+        return { userId: "bot", color, userName: bot.name, avatar: bot.avatar };
+    }
+}
 
-    const player = whitePlayer
-        ? {
-            userId: whitePlayer[0],
-            userName: whitePlayer[1].userName,
-            avatar: whitePlayer[1].avatar,
-            color: "white" as const
-        }
-        : undefined;
-    const opponent = blackPlayer
-        ? {
-            userId: blackPlayer[0],
-            userName: blackPlayer[1].userName,
-            avatar: blackPlayer[1].avatar,
-            color: "black" as const
-        }
-        : room.botSettings?.enabled && room.botSettings.color === "black"
-            ? {
-                userId: "bot",
-                userName: room.botSettings.name,
-                avatar: room.botSettings.avatar,
-                color: "black" as const
-            }
-            : undefined;
-
+function getSpectatorGameState(room: Room): GameState {
     return {
         ...room.gameState,
-        withAIhints,
-        manualBotRoom,
+        drawOffer: undefined,
+        drawOfferCount: {},
+        withAIhints: false,
         isSpectator: true,
-        spectatorsCount: spectatorCount,
-        player,
-        opponent
+        spectatorPaused: !room.gameState.gameEnded && !isLiveGame(room),
+        spectatorsCount: room.spectators.size,
+        player: spectatorPlayer(room, "white"),
+        opponent: spectatorPlayer(room, "black")
     };
+}
+
+function joinSpectator(room: Room, ws: UserData['ws']) {
+    room.spectators.set(uuidv4(), { userName: '', avatar: '', ws, isConnected: true });
+    updateMetrics();
+    ws.send({ type: "connection", gameState: getSpectatorGameState(room) });
+}
+
+function leaveSpectator(room: Room, ws: UserData['ws']) {
+    for (const [id, viewer] of room.spectators) {
+        if (viewer.ws.raw === ws.raw) {
+            room.spectators.delete(id);
+            updateMetrics();
+            return;
+        }
+    }
+}
+
+function syncSpectators(room: Room) {
+    if (!room.spectators.size || room.gameState.gameEnded) return;
+    const gameState = getSpectatorGameState(room);
+    for (const viewer of room.spectators.values()) {
+        viewer.ws.send({ type: "reconnection", gameState });
+    }
 }
 
 function getRecipientGameState(room: Room, recipientId: string, spectator: boolean): GameState {
     return spectator
-        ? getSpectatorGameState(room, recipientId)
+        ? getSpectatorGameState(room)
         : getPersonalizedGameState(room, recipientId);
 }
 
@@ -2315,7 +2329,14 @@ function createRoomTimer(roomId: string) {
     }
 
     const { timer: timerState, currentPlayer } = room.gameState;
-    
+    if (!isLiveGame(room)) {
+      // Keep the remaining player's socket alive without running down either clock.
+      for (const player of room.users.values()) {
+        if (player.isConnected) player.ws.send({ type: "timerTick", timer: timerState, currentPlayer, time: Date.now() });
+      }
+      return;
+    }
+
     // Уменьшаем время текущего игрока
     if (currentPlayer === "white") {
       timerState.whiteTime--;
@@ -3424,6 +3445,31 @@ app.get('/api/metrics', () => {
     timestamp: new Date().toISOString(),
     uptime: process.uptime()
   };
+});
+
+app.get('/api/admin/games/live', ({ headers, set }) => {
+  if (!hasAdminAccess(headers)) {
+    set.status = 401;
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  set.headers['Cache-Control'] = 'no-store';
+  const games = [];
+  for (const [roomId, room] of rooms) {
+    if (!isLiveGame(room)) continue;
+    games.push({
+      roomId,
+      white: spectatorPlayer(room, 'white')?.userName,
+      black: spectatorPlayer(room, 'black')?.userName,
+      startedVia: room.startedVia,
+      startedAt: room.gameStartedAt?.getTime() ?? 0,
+      ply: room.gameState.moveHistory.length,
+      turn: room.gameState.currentPlayer,
+      spectators: room.spectators.size,
+    });
+  }
+  games.sort((a, b) => b.startedAt - a.startedAt);
+  return { success: true, games };
 });
 
 app.get('/api/admin/stats/games', async ({ headers, set }) => {
@@ -5564,6 +5610,24 @@ app.ws('/ws/tournament', {
   }
 });
 
+// Watch links never create rooms, reclaim a seat or accept player commands.
+app.ws('/ws/watch', {
+  query: t.Object({ roomId: t.String() }),
+  open(ws) {
+    const room = rooms.get(ws.data.query.roomId);
+    if (!room || !room.gameState.gameStarted || room.gameState.gameEnded) {
+      ws.send({ type: "roomExpired" });
+      ws.close();
+      return;
+    }
+    joinSpectator(room, ws);
+  },
+  close(ws) {
+    const room = rooms.get(ws.data.query.roomId);
+    if (room) leaveSpectator(room, ws);
+  },
+});
+
 app.ws('/ws/room', {
   query: t.Object({
       roomId: t.String(),
@@ -5820,6 +5884,7 @@ app.ws('/ws/room', {
             }
           }
 
+          syncSpectators(room);
           // Уведомляем других пользователей о возвращении
           for (const [id, userData] of room.users) {
               if (id !== existingUserId) {
@@ -5838,35 +5903,7 @@ app.ws('/ws/room', {
       // Если игровые слоты заняты, подключаем нового посетителя наблюдателем.
       // Reconnect реального игрока обработан выше по clientId/registeredUserId/name.
       if (room.users.size >= maxRoomUsers) {
-          const spectatorId = `spectator_${generateShortId()}_${Math.random().toString(36).slice(2, 6)}`;
-          ensureRoomSpectators(room).set(spectatorId, {
-              userName: normalizedUserName,
-              avatar: avatar,
-              clientId: clientId,
-              ws: ws,
-              isConnected: true,
-              cursorPosition: { x: 0, y: 0 },
-              registeredUserId: registeredUserId
-          });
-
-          updateRoomActivity(roomId);
-          updateMetrics();
-
-          ws.send({
-            system: true,
-            message: `Connected to room ${roomId} as spectator`,
-            type: "connection",
-            gameState: getSpectatorGameState(room, spectatorId)
-          });
-
-          if (room.gameState.gameStarted && !room.gameState.gameEnded && room.gameState.timer) {
-            ws.send({
-              type: "timerTick",
-              timer: room.gameState.timer,
-              currentPlayer: room.gameState.currentPlayer,
-              time: Date.now()
-            });
-          }
+          joinSpectator(room, ws);
           return;
       }
 
@@ -5973,13 +6010,9 @@ app.ws('/ws/room', {
       // Находим пользователя по WebSocket соединению
       let senderUserId: string | null = null;
       let senderUserData: UserData | null = null;
-      const currentClientId = ws.data.query.clientId;
-      
+      // Elysia creates wrappers per event. Only the current seat's raw socket can act.
       for (const [userId, userData] of room.users) {
-          const sameClientId = !!currentClientId && userData.clientId === currentClientId;
-          const sameUserNameLegacy = !currentClientId && userData.userName === ws.data.query.userName;
-
-          if (sameClientId || sameUserNameLegacy) {
+          if (userData.isConnected && userData.ws.raw === ws.raw) {
               senderUserId = userId;
               senderUserData = userData;
               break;
@@ -6006,8 +6039,8 @@ app.ws('/ws/room', {
       // Обрабатываем различные типы сообщений
       if (data.type === "message") {
           // Обычное текстовое сообщение
-          for (const { id, userData, spectator } of getRoomRecipients(room)) {
-              if ((!spectator && id === senderUserId) || !userData.isConnected || !userData.ws) {
+          for (const [id, userData] of room.users) {
+              if (id === senderUserId || !userData.isConnected || !userData.ws) {
                   continue;
               }
               {
@@ -6154,8 +6187,8 @@ app.ws('/ws/room', {
           senderUserData.cursorPosition = position;
 
           // Отправляем позицию курсора другим игрокам
-          for (const { id, userData, spectator } of getRoomRecipients(room)) {
-              if ((!spectator && id === senderUserId) || !userData.isConnected || !userData.ws) {
+          for (const [id, userData] of room.users) {
+              if (id === senderUserId || !userData.isConnected || !userData.ws) {
                   continue;
               }
               {
@@ -6601,7 +6634,7 @@ app.ws('/ws/room', {
     let disconnectedUserName = ws.data.query.userName;
 
     for (const [userId, userData] of room.users) {
-      if (userData.ws === ws) {
+      if (userData.ws.raw === ws.raw) {
         disconnectedUserId = userId;
         disconnectedUserName = userData.userName;
         break;
@@ -6609,18 +6642,9 @@ app.ws('/ws/room', {
     }
 
     if (!disconnectedUserId) {
-      for (const [spectatorId, userData] of ensureRoomSpectators(room)) {
-        if (userData.ws === ws) {
-          userData.isConnected = false;
-          ensureRoomSpectators(room).delete(spectatorId);
-          updateMetrics();
-          return;
-        }
-      }
+      leaveSpectator(room, ws);
+      return;
     }
-
-    // Если это старый сокет, уже замененный при reconnect, игнорируем его close.
-    if (!disconnectedUserId) return;
 
     // Проверяем, остались ли подключенные игроки
     let connectedUsers = 0;
@@ -6631,17 +6655,18 @@ app.ws('/ws/room', {
           userData.ws.send({ system: true, message: `${disconnectedUserName} disconnected` });
         }
       } else {
-        if (userData.ws === ws) {
+        if (userData.ws.raw === ws.raw) {
           userData.isConnected = false;
         }
       }
     }
 
-    // Если остался только один игрок или никто, очищаем таймер
-    if (connectedUsers <= 1) {
+    // A paused room needs a heartbeat only while a player is still connected.
+    if (connectedUsers === 0) {
       clearRoomTimer(roomId);
     }
 
+    syncSpectators(room);
     updateMetrics();
   }
 });

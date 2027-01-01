@@ -1,3 +1,4 @@
+import { WatchLink } from "./WatchLink";
 import { useCellSize } from '../../hooks/useCellSize';
 import { ChessBoard, GameResult, JSChessEngine } from 'react-chessboard-ui';
 import { CapturedPieces } from '../../components/CapturedPieces/CapturedPieces';
@@ -49,7 +50,6 @@ type GameScreenProps = {
   offeredDraw?: boolean;
   connectionLost?: boolean;
   roomId?: string;
-  isSpectator?: boolean;
 }
 
 const GameScreen: React.FC<GameScreenProps> = ({
@@ -71,7 +71,6 @@ const GameScreen: React.FC<GameScreenProps> = ({
   offeredDraw,
   connectionLost = false,
   roomId,
-  isSpectator = false,
 }) => {
   const { t, i18n } = useTranslation();
   const screenSize = useScreenSize();
@@ -114,7 +113,6 @@ const GameScreen: React.FC<GameScreenProps> = ({
   }, []);
 
   const handleMove = (moveData: MoveData) => {
-    if (isSpectator) return;
     const move = reversed ? JSChessEngine.reverseMove(moveData) : moveData;
     onMove(move as MoveData);
   }
@@ -335,7 +333,6 @@ const GameScreen: React.FC<GameScreenProps> = ({
   ];
 
   const actualMagicButtonControls = () => {
-    if (isSpectator) return [];
     if (gameState.gameType === "tournament") return tournamentMagicButtonControls;
     if (gameState.manualBotRoom) return forBotGameMagicButtonControls;
     if (gameState.withAIhints) return withAIhintsMagicButtonControls;
@@ -346,7 +343,6 @@ const GameScreen: React.FC<GameScreenProps> = ({
     const controls = isAnalysisExcluded
       ? notActiveMagicButtonControls.filter((control) => control.tooltip !== t('results.analyzeGame'))
       : notActiveMagicButtonControls;
-    if (isSpectator) return controls;
     if (gameState.gameType === "tournament") return tournamentNotActiveMagicButtonControls;
     return controls;
   };
@@ -399,7 +395,6 @@ const GameScreen: React.FC<GameScreenProps> = ({
           onChange={(moveData) => handleMove(moveData as MoveData)}
           onEndGame={onSendGameResult}
           reversed={playerColor === "black"}
-          viewOnly={isSpectator}
           change={externalChangeMove}
           playerColor={playerColor}
           moveArrows={mappedHintArrow}
@@ -429,7 +424,8 @@ const GameScreen: React.FC<GameScreenProps> = ({
           />
         </div>
       </div>
-      <div className="p-[12px] flex justify-center">
+      <div className="relative p-[12px] flex justify-center">
+        {roomId && !gameIsFinished && <WatchLink roomId={roomId} />}
         <GameScreenControls
           key={visibleResultMessage}
           isNotActive={gameIsFinished}

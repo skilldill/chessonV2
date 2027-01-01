@@ -78,6 +78,7 @@ export interface GameState {
   gameType?: "tournament" | "twoQueens";
   tournamentId?: string;
   isSpectator?: boolean;
+  spectatorPaused?: boolean;
   spectatorsCount?: number;
 }
 

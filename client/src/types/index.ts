@@ -64,6 +64,7 @@ export interface GameState {
   excludedFromPuzzles?: boolean;
   tournamentId?: string;
   isSpectator?: boolean;
+  spectatorPaused?: boolean;
   spectatorsCount?: number;
   currentFEN: string;
   moveHistory: MoveData[];

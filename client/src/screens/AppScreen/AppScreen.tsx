@@ -1,5 +1,6 @@
+import { WatchGame } from "./WatchGame";
 import { useEffect, useMemo, useState } from "react";
-import { useHistory, useParams } from "react-router-dom";
+import { useHistory, useLocation, useParams } from "react-router-dom";
 import { useRoomWS } from "../../hooks/useRoomWS";
 import { useUserData } from "../../hooks/useUserData";
 import { WaitingScreen } from "../WaitingScreen/WaitingScreen";
@@ -52,6 +53,11 @@ function ConnectingToGameOverlay({ onLeave }: { onLeave: () => void }) {
 
 export const AppScreen = () => {
     const { roomId } = useParams<{ roomId: string }>();
+    const watchOnly = new URLSearchParams(useLocation().search).get("watch") === "1";
+    return <RoomSession key={roomId + String(watchOnly)} roomId={roomId} watchOnly={watchOnly} />;
+};
+
+function RoomSession({ roomId, watchOnly }: { roomId: string; watchOnly: boolean }) {
     const isQuickPlayRoom = useMemo(
         () => !!roomId && localStorage.getItem(QUICK_PLAY_ROOM_ID_KEY) === roomId,
         [roomId]
@@ -59,6 +65,8 @@ export const AppScreen = () => {
 
     const {
         gameState,
+        watchUnavailable,
+        isConnected,
         userColor,
         lastMove,
         movesHistory,
@@ -78,19 +86,24 @@ export const AppScreen = () => {
         sendAIHintRequest,
         disconnect,
         aiHintArrow,
-    } = useRoomWS(roomId || "");
+    } = useRoomWS(roomId, watchOnly);
     const { userName, setUserName } = useUserData();
-    const { saveGameData, storageGameData, removeGameData } = useGameStorage();
+    const { saveGameData, storageGameData } = useGameStorage();
 
     const { checkingAuth, handleSetUserName } = useAutoConnect({
-        roomId: roomId || "",
+        roomId,
         userName,
         storageGameData,
         connectToRoom,
         setUserName,
         saveGameData,
-        removeGameData,
+        watchOnly,
+        hasSeat: Boolean(userColor),
     });
+
+    if (watchOnly || gameState.isSpectator) {
+        return <WatchGame game={gameState} unavailable={watchUnavailable} connected={isConnected} failed={connectionLost} />;
+    }
 
     // Показываем загрузку пока проверяем авторизацию
     if (checkingAuth) {
@@ -107,7 +120,7 @@ export const AppScreen = () => {
     }
 
     // Если игра началась, показываем игровой экран
-    if ((userColor || gameState.isSpectator) && gameState.gameStarted) {
+    if (userColor && gameState.gameStarted) {
         if (isQuickPlayRoom) {
             localStorage.removeItem(QUICK_PLAY_ROOM_ID_KEY);
         }
@@ -116,8 +129,7 @@ export const AppScreen = () => {
                 gameState={gameState}
                 roomId={roomId}
                 movesHistory={movesHistory}
-                playerColor={userColor || "white"}
-                isSpectator={Boolean(gameState.isSpectator)}
+                playerColor={userColor}
                 onMove={sendMove}
                 currentMove={lastMove}
                 timer={timer}

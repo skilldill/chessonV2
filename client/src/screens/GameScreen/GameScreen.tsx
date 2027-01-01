@@ -1,3 +1,4 @@
+import { WatchLink } from "./WatchLink";
 import { ChessBoard, JSChessEngine, type GameResult } from "react-chessboard-ui";
 import type { ChessColor, GameState, MoveData, TimerState, CursorPosition } from "../../types";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -51,7 +52,6 @@ type GameScreenProps = {
     offeredDraw?: boolean;
     connectionLost?: boolean;
     roomId?: string;
-    isSpectator?: boolean;
 }
 
 export const GameScreen: React.FC<GameScreenProps> = memo(({
@@ -74,7 +74,6 @@ export const GameScreen: React.FC<GameScreenProps> = memo(({
     offeredDraw,
     connectionLost = false,
     roomId,
-    isSpectator = false,
 }) => {
     const { t } = useTranslation();
     const screenSize = useScreenSize();
@@ -121,7 +120,6 @@ export const GameScreen: React.FC<GameScreenProps> = memo(({
 
 
     const handleMove = (moveData: MoveData) => {
-        if (isSpectator) return;
         const move = reversed ? JSChessEngine.reverseMove(moveData) : moveData;
         onMove(move as MoveData);
     }
@@ -343,7 +341,6 @@ export const GameScreen: React.FC<GameScreenProps> = memo(({
     ];
 
     const actualMagicButtonControls = () => {
-        if (isSpectator) return [];
         if (gameState.gameType === "tournament") return tournamentMagicButtonControls;
         if (gameState.manualBotRoom) return forBotGameMagicButtonControls;
         if (gameState.withAIhints) return withAIhintsMagicButtonControls;
@@ -354,7 +351,6 @@ export const GameScreen: React.FC<GameScreenProps> = memo(({
         const controls = isAnalysisExcluded
             ? notActiveMagicButtonControls.filter((control) => control.tooltip !== t('results.analyzeGame'))
             : notActiveMagicButtonControls;
-        if (isSpectator) return controls;
         if (gameState.gameType === "tournament") return tournamentNotActiveMagicButtonControls;
         return controls;
     }
@@ -368,6 +364,11 @@ export const GameScreen: React.FC<GameScreenProps> = memo(({
                 onAcceptDraw={() => onSendDrawOffer('accept')}
                 onDeclineDraw={() => onSendDrawOffer('decline')}
             /> */}
+            {roomId && !gameIsFinished && (
+                <div className="fixed left-3 top-3 z-30">
+                    <WatchLink roomId={roomId} />
+                </div>
+            )}
             <ResultsActions
                 message={visibleResultMessage}
                 onClose={handleCloseResults}
@@ -447,7 +448,6 @@ export const GameScreen: React.FC<GameScreenProps> = memo(({
                                     onChange={(moveData) => handleMove(moveData as MoveData)}
                                     onEndGame={onSendGameResult}
                                     reversed={playerColor === "black"}
-                                    viewOnly={isSpectator}
                                     change={externalChangeMove}
                                     playerColor={playerColor}
                                     moveArrows={mappedHintArrow}

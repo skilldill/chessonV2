@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { API_PREFIX } from "../constants/api";
 import { setChessboardThemeToStorage } from "../utils/appearanceStorage";
 
@@ -9,7 +9,8 @@ type UseAutoConnectParams = {
     connectToRoom: (data: { userName: string; avatar: string }) => void;
     setUserName: (name: string) => void;
     saveGameData: (data: { playerName: string; avatar: string; gameId: string }) => void;
-    removeGameData: () => void;
+    watchOnly: boolean;
+    hasSeat: boolean;
 };
 
 export const useAutoConnect = ({
@@ -19,7 +20,8 @@ export const useAutoConnect = ({
     connectToRoom,
     setUserName,
     saveGameData,
-    removeGameData,
+    watchOnly,
+    hasSeat,
 }: UseAutoConnectParams) => {
     const [checkingAuth, setCheckingAuth] = useState(true);
     const QUICK_PLAY_PROFILE_KEY = "quickPlayProfile";
@@ -57,35 +59,28 @@ export const useAutoConnect = ({
         };
     };
 
+    const pendingProfile = useRef<UseAutoConnectParams["storageGameData"]>(undefined);
     const handleSetUserName = async (userName: string, avatarIndex: number) => {
         setUserName(userName);
-        await connectToRoom({
-            userName,
-            avatar: `${avatarIndex}`,
-        });
-
-        saveGameData({
-            playerName: userName,
-            avatar: `${avatarIndex}`,
-            gameId: roomId,
-        });
+        pendingProfile.current = { playerName: userName, avatar: String(avatarIndex), gameId: roomId };
+        await connectToRoom({ userName, avatar: String(avatarIndex) });
     };
 
-    // Обработка сохраненных данных игры
+    // An ordinary invite may also join a full room as spectator. Only persist a confirmed seat.
     useEffect(() => {
+        if (hasSeat && pendingProfile.current) {
+            saveGameData(pendingProfile.current);
+            pendingProfile.current = undefined;
+        }
+    }, [hasSeat, saveGameData]);
+
+    useEffect(() => {
+        if (watchOnly) return;
         if (userName) {
             setCheckingAuth(false);
             return;
         }
-
-        if (!storageGameData) return;
-
-        // Проверим, если игрок пытается открыть
-        // новую ссессию, то удалим старые данные
-        if (storageGameData.gameId !== roomId) {
-            removeGameData();
-            return;
-        }
+        if (!storageGameData || storageGameData.gameId !== roomId) return;
 
         handleSetUserName(storageGameData.playerName, parseInt(storageGameData.avatar));
         setCheckingAuth(false);
@@ -93,6 +88,11 @@ export const useAutoConnect = ({
 
     // Проверка авторизации и автоматическая подстановка данных
     useEffect(() => {
+        if (watchOnly) {
+            connectToRoom({ userName: "", avatar: "" });
+            setCheckingAuth(false);
+            return;
+        }
         // Если уже есть userName или storageGameData обрабатывается, пропускаем
         if (userName || storageGameData?.gameId === roomId) {
             if (!storageGameData) {
