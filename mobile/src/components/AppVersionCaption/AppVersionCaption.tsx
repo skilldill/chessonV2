@@ -8,7 +8,7 @@ export const AppVersionCaption = () => {
         className="text-center opacity-70 transition-opacity"
       >
         <span className="text-[#fff]">
-          v2.12.0 {" "}
+          v2.14.0 {" "}
         </span>
         <span className="font-extrabold bg-gradient-to-r from-[#E810A7] to-[#FFE600] bg-clip-text text-transparent italic">
           2027!
