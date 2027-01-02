@@ -1,3 +1,4 @@
+import type { RematchControls } from "../../types";
 import { type FC, useEffect, useState, useRef } from "react";
 import { useHistory } from "react-router-dom";
 import { API_PREFIX } from "../../constants/api";
@@ -5,6 +6,7 @@ import styles from "./ResultsActions.module.css";
 import { useTranslation } from "react-i18next";
 
 type ResultsActionsProps = {
+    rematch?: RematchControls;
     message?: string;
     onClose: () => void;
     tournamentId?: string;
@@ -14,6 +16,7 @@ type ResultsActionsProps = {
 }
 
 export const ResultsActions: FC<ResultsActionsProps> = ({ 
+    rematch,
     message,
     onClose,
     tournamentId,
@@ -74,6 +77,10 @@ export const ResultsActions: FC<ResultsActionsProps> = ({
         }
     }, [message]);
 
+    useEffect(() => {
+        if (rematch?.status === "received" || rematch?.status === "declined") setIsDismissed(false);
+    }, [rematch?.status, rematch?.offerId]);
+
     const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
         if (e.target === e.currentTarget) {
             setIsDismissed(true);
@@ -107,7 +114,13 @@ export const ResultsActions: FC<ResultsActionsProps> = ({
     };
 
     if (!shouldRender) {
-        return null;
+        if (!isDismissed || !message || !rematch) return null;
+        return (
+            <button type="button" onClick={() => setIsDismissed(false)}
+                className="fixed top-3 left-1/2 z-50 min-h-11 -translate-x-1/2 cursor-pointer rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white">
+                {t("results.title")}
+            </button>
+        );
     }
 
     return (
@@ -116,7 +129,7 @@ export const ResultsActions: FC<ResultsActionsProps> = ({
             onClick={handleOverlayClick}
         >
             <div 
-                className={`w-[334px] bg-black/80 backdrop-blur-xl rounded-2xl p-8 border border-[#364153] flex flex-col items-center gap-4 ${isClosing ? styles.modalClosing : styles.modal}`}
+                className={`w-[334px] max-w-[94vw] max-h-[92dvh] overflow-y-auto bg-black/80 backdrop-blur-xl rounded-2xl p-8 border border-[#364153] flex flex-col items-center gap-4 ${isClosing ? styles.modalClosing : styles.modal}`}
                 onClick={handleModalClick}
             >
                 <h2 className="text-white text-xl font-semibold mb-2">
@@ -127,6 +140,7 @@ export const ResultsActions: FC<ResultsActionsProps> = ({
                 </p>
 
                 <div className="flex flex-col gap-3 w-full">
+                    {rematch && <RematchActions controls={rematch} />}
                     {roomId && showAnalysis && (
                         <button
                             className={`w-full rounded-md text-sm font-semibold px-4 py-2 text-white cursor-pointer transition-all duration-300 active:scale-95 focus:outline-none ${styles.analysisButton}`}
@@ -146,3 +160,28 @@ export const ResultsActions: FC<ResultsActionsProps> = ({
         </div>
     );
 };
+
+function RematchActions({ controls: { status, send } }: { controls: RematchControls }) {
+    const { t } = useTranslation();
+    const button = "min-h-11 flex-1 rounded-lg px-3 text-sm font-semibold cursor-pointer transition active:scale-95";
+    const primary = button + " bg-emerald-300 text-emerald-950 hover:bg-emerald-200";
+    const secondary = button + " border border-white/20 bg-white/10 text-white hover:bg-white/15";
+
+    return <div aria-live="polite" className="flex flex-col gap-2 text-center text-sm text-white">
+        {status === "ready" && (
+            <button type="button" className={primary} onClick={() => send("offer")}>{t("rematch.offer")}</button>
+        )}
+        {status === "sent" && <>
+            <p className="text-emerald-200">{t("rematch.waiting")}</p>
+            <button type="button" className={secondary} onClick={() => send("cancel")}>{t("rematch.cancel")}</button>
+        </>}
+        {status === "received" && <>
+            <p className="font-semibold">{t("rematch.incoming")}</p>
+            <div className="flex gap-2">
+                <button type="button" className={primary} onClick={() => send("accept")}>{t("rematch.accept")}</button>
+                <button type="button" className={secondary} onClick={() => send("decline")}>{t("rematch.decline")}</button>
+            </div>
+        </>}
+        {status === "declined" && <p className="text-amber-200">{t("rematch.declined")}</p>}
+    </div>;
+}

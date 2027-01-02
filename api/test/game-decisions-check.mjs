@@ -45,6 +45,71 @@ async function drawAndLeave() {
     assert.deepEqual(result.gameResult, { resultType: 'resignation', reason: 'leave', winColor: userColor });
     assert.deepEqual(result.gameState.gameResult, result.gameResult);
     assert.equal(result.gameState.gameEnded, true);
+    assert.equal(result.gameState.rematch, undefined);
+}
+
+async function rematch() {
+    const rooms = 'http://127.0.0.1:43192/api/rooms';
+    const { roomId } = await fetch(rooms, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ whiteTimer: 90, blackTimer: 180, increment: 3, color: 'white', withAIhints: true }),
+    }).then(r => r.json());
+    const a = connect(roomId, 'Alpha');
+    await a.receive('connection');
+    const b = connect(roomId, 'Beta');
+    await a.receive('gameStart');
+    const viewer = connect(roomId);
+    await viewer.receive('connection');
+    const send = (player, action, offerId) => player.send({ type: 'rematch', action, offerId });
+    const update = async (player, status) => (await player.receive('rematchUpdate', 3000,
+        msg => msg.rematch?.status === status)).rematch;
+    send(a, 'offer');
+    b.send({ type: 'resign' });
+    assert.equal((await a.receive('gameResult')).gameState.rematch.status, 'ready');
+    assert.equal((await viewer.receive('gameResult')).gameState.rematch, undefined);
+    send(a, 'offer');
+    const initial = await update(b, 'received');
+    send(a, 'accept', initial.offerId);
+    send(viewer, 'accept', initial.offerId);
+    send(a, 'cancel', initial.offerId);
+    await update(b, 'ready');
+    send(a, 'offer');
+    const second = await update(b, 'received');
+    assert.notEqual(initial.offerId, second.offerId);
+    send(b, 'accept', initial.offerId);
+    send(b, 'decline', second.offerId);
+    await update(a, 'declined');
+
+    send(b, 'offer');
+    const pending = await update(a, 'received');
+    b.close();
+    await update(a, undefined);
+    const returning = connect(roomId, 'Beta');
+    assert.equal((await returning.receive('reconnection')).gameState.rematch.status, 'ready');
+    send(a, 'accept', pending.offerId);
+    send(returning, 'offer');
+    const final = await update(a, 'received');
+    send(a, 'accept', final.offerId);
+    send(a, 'accept', final.offerId);
+    const next = (await a.receive('rematchStart')).roomId;
+    assert.equal((await returning.receive('rematchStart')).roomId, next);
+    assert.notEqual(next, roomId);
+    assert.equal((await fetch(rooms + '/' + roomId).then(r => r.json())).gameState.gameEnded, true);
+    assert.equal((await connect(next, 'Visitor').receive('connection')).gameState.isSpectator, true);
+    const white = connect(next, 'Beta');
+    assert.equal((await white.receive('connection')).userColor, 'white');
+    const black = connect(next, 'Alpha');
+    assert.equal((await black.receive('connection')).userColor, 'black');
+    const { gameState } = await black.receive('gameStart');
+    assert.deepEqual(gameState.moveHistory, []);
+    assert.equal(gameState.gameEnded, false);
+    assert.equal(gameState.withAIhints, true);
+    assert.equal(gameState.timer.whiteTime, 180);
+    assert.equal(gameState.timer.blackTime, 90);
+    assert.equal(gameState.timer.whiteIncrement, 3);
+    white.send({ type: 'drawOffer', action: 'offer' });
+    await black.receive('drawOffer');
+    black.send({ type: 'drawOffer', action: 'accept' });
+    assert.equal((await white.receive('gameResult')).gameState.rematch.status, 'ready');
 }
 
 async function drawWhileReconnecting() {
@@ -101,8 +166,8 @@ async function absence(outcome) {
 }
 
 try {
-    await Promise.all([drawAndLeave(), drawWhileReconnecting(), absence('win'), absence('draw'), absence('return')]);
-    console.log('Draw decline, voluntary leave, absence choices and reconnection passed');
+    await Promise.all([rematch(), drawAndLeave(), drawWhileReconnecting(), absence('win'), absence('draw'), absence('return')]);
+    console.log('Rematch, draw decline, voluntary leave, absence choices and reconnection passed');
 } finally {
     sockets.forEach(socket => socket.close());
 }

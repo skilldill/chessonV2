@@ -130,7 +130,10 @@ type PlayerInfo = {
     color: "white" | "black";
 };
 
+type RematchState = { status: "ready" | "sent" | "received" | "declined"; offerId?: string };
+
 type GameState = {
+    rematch?: RematchState;
     gameType?: "tournament" | "twoQueens";
     gameMode?: GameMode;
     excludedFromAnalysis?: boolean;
@@ -179,6 +182,8 @@ type PersistableGamePlayer = {
 };
 
 type Room = {
+    rematch?: { id: string; from: string; status: "pending" | "declined" | "accepted" };
+    rematchSeats?: { registeredUserId?: string; clientId?: string; color: "white" | "black" }[];
     users: Map<string, UserData>;
     spectators: Map<string, UserData>;
     initialFEN: string;
@@ -2147,6 +2152,71 @@ function getRecipientGameState(room: Room, recipientId: string, spectator: boole
 }
 
 // Функция для получения персонализированного gameState для конкретного игрока
+function rematchState(room: Room, userId: string): RematchState | undefined {
+    if (!room.gameState.gameEnded || !room.gameState.gameStarted || room.tournament ||
+        room.gameState.gameType === "tournament" || room.botSettings?.enabled ||
+        room.gameState.gameResult?.reason === "leave" || room.rematch?.status === "accepted" ||
+        room.users.size !== 2 || !room.users.has(userId)) return;
+    for (const player of room.users.values()) {
+        if (!player.color || (!player.registeredUserId && !player.clientId) ||
+            !player.isConnected || player.ws.raw.readyState !== WebSocket.OPEN) return;
+    }
+    const offer = room.rematch;
+    if (offer?.status === "pending") {
+        return { status: offer.from === userId ? "sent" : "received", offerId: offer.id };
+    }
+    return { status: offer?.from === userId ? "declined" : "ready" };
+}
+
+function syncRematch(room: Room) {
+    if (!room.gameState.gameEnded || room.rematch?.status === "accepted") return;
+    for (const [id, player] of room.users) {
+        if (player.isConnected && player.ws.raw.readyState === WebSocket.OPEN) {
+            player.ws.send({ type: "rematchUpdate", rematch: rematchState(room, id) });
+        }
+    }
+}
+
+function handleRematch(room: Room, sender: string, action: "offer" | "cancel" | "accept" | "decline", offerId?: string) {
+    const state = rematchState(room, sender);
+    if (!state) return;
+    if (action === "offer" && state.status === "ready") {
+        room.rematch = { id: uuidv4(), from: sender, status: "pending" };
+    } else if (room.rematch?.status === "pending" && offerId === room.rematch.id) {
+        if (action === "cancel" && state.status === "sent") {
+            room.rematch = undefined;
+        } else if (action === "decline" && state.status === "received") {
+            room.rematch.status = "declined";
+        } else if (action === "accept" && state.status === "received") {
+            // Reserve both seats before notifying either player. A new ID keeps the old result and analysis intact.
+            const timer = room.gameState.timer;
+            const next = createRoomWithConfig({
+                currentFEN: room.initialFEN,
+                gameMode: room.gameMode,
+                withAIhints: room.gameState.withAIhints,
+                whiteTimer: timer?.initialBlackTime,
+                blackTimer: timer?.initialWhiteTime,
+                increment: timer?.whiteIncrement,
+            }, room.startedVia === "quickPlay" ? "quickPlay" : undefined);
+            next.room.rematchSeats = Array.from(room.users.values(), player => ({
+                registeredUserId: player.registeredUserId?.toString(),
+                clientId: player.clientId,
+                color: player.color === "white" ? "black" : "white",
+            }));
+            room.rematch.status = "accepted";
+            for (const player of room.users.values()) {
+                player.ws.send({ type: "rematchStart", roomId: next.roomId });
+            }
+            return;
+        } else {
+            return;
+        }
+    } else {
+        return;
+    }
+    syncRematch(room);
+}
+
 function getPersonalizedGameState(room: Room, userId: string): GameState {
     const withAIhints = room.gameState.withAIhints === true;
     const manualBotRoom = isManualBotRoom(room);
@@ -2212,6 +2282,7 @@ function getPersonalizedGameState(room: Room, userId: string): GameState {
     // Создаем персонализированный gameState
     return {
         ...room.gameState,
+        rematch: rematchState(room, userId),
         withAIhints,
         manualBotRoom,
         isSpectator: false,
@@ -5733,6 +5804,11 @@ app.ws('/ws/room', {
       })
     }),
     t.Object({
+      type: t.Literal("rematch"),
+      action: t.Union([t.Literal("offer"), t.Literal("accept"), t.Literal("decline"), t.Literal("cancel")]),
+      offerId: t.Optional(t.String({ maxLength: 64 })),
+    }),
+    t.Object({
       type: t.Literal("drawOffer"),
       action: t.Union([
         t.Literal("offer"),
@@ -5852,6 +5928,14 @@ app.ws('/ws/room', {
           metrics.roomsCreated++;
       }
 
+      const reservedSeat = room.rematchSeats?.find(seat => seat.registeredUserId
+          ? seat.registeredUserId === registeredUserId?.toString()
+          : !!clientId && seat.clientId === clientId);
+      if (room.rematchSeats && !reservedSeat) {
+          joinSpectator(room, ws);
+          return;
+      }
+
       // Проверяем, есть ли уже такой пользователь в комнате (clientId/registeredUserId),
       // а userName используем только как legacy fallback
       let existingUserId: string | null = null;
@@ -5862,7 +5946,7 @@ app.ws('/ws/room', {
             && userData.registeredUserId.toString() === registeredUserId.toString();
           const sameUserNameLegacy = !clientId && !registeredUserId && userData.userName === userName;
 
-          if (sameClientId || sameRegisteredUser || sameUserNameLegacy) {
+          if (reservedSeat ? userData.color === reservedSeat.color : sameClientId || sameRegisteredUser || sameUserNameLegacy) {
               existingUserId = userId;
               break;
           }
@@ -5929,6 +6013,7 @@ app.ws('/ws/room', {
           }
 
           syncSpectators(room);
+          syncRematch(room);
           // Уведомляем других пользователей о возвращении
           for (const [id, userData] of room.users) {
               if (id !== existingUserId && userData.isConnected) {
@@ -5956,7 +6041,9 @@ app.ws('/ws/room', {
 
       // Назначаем цвет пользователю
       let assignedColor: "white" | "black";
-      if (room.users.size === 0) {
+      if (reservedSeat) {
+        assignedColor = reservedSeat.color;
+      } else if (room.users.size === 0) {
         // Если это первый пользователь, фиксируем цвет в комнате один раз,
         // чтобы при обновлении страницы (и повторном подключении) сторона не менялась.
         if (!room.firstPlayerColor) {
@@ -6081,7 +6168,9 @@ app.ws('/ws/room', {
       updateRoomActivity(roomId);
 
       // Обрабатываем различные типы сообщений
-      if (data.type === "message") {
+      if (data.type === "rematch") {
+          handleRematch(room, senderUserId, data.action, data.offerId);
+      } else if (data.type === "message") {
           // Обычное текстовое сообщение
           for (const [id, userData] of room.users) {
               if (id === senderUserId || !userData.isConnected || !userData.ws) {
@@ -6709,6 +6798,9 @@ app.ws('/ws/room', {
         }
       }
     }
+
+    if (room.rematch?.status === "pending") room.rematch = undefined;
+    syncRematch(room);
 
     // A paused room needs a heartbeat only while a player is still connected.
     if (connectedUsers === 0) {

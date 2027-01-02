@@ -58,7 +58,12 @@ export interface PlayerInfo {
 }
 
 // Типы для состояния игры
+export type RematchAction = "offer" | "cancel" | "accept" | "decline";
+export type RematchState = { status: "ready" | "sent" | "received" | "declined"; offerId?: string };
+export type RematchControls = RematchState & { send: (action: RematchAction) => void };
+
 export interface GameState {
+  rematch?: RematchState;
   gameMode?: "standard" | "twoQueens";
   excludedFromAnalysis?: boolean;
   excludedFromPuzzles?: boolean;
@@ -97,16 +102,19 @@ export type WSClientMessage =
   | { type: "hintAI" }
   | { type: "rollback"; steps: number }
   | { type: "gameResult"; gameResult: GameResult }
+  | { type: "rematch"; action: RematchAction; offerId?: string }
   | { type: "drawOffer"; action: "offer" | "accept" | "decline" }
   | { type: "absenceClaim"; since: number; outcome: "win" | "draw" }
   | { type: "resign"; leave?: boolean };
 
 // Типы для WebSocket сообщений от сервера
 export interface WSServerMessage {
+  rematch?: RematchState;
+  roomId?: string;
   claimableSince?: number;
   system?: boolean;
   message?: string;
-  type?: "connection" | "reconnection" | "gameStart" | "gameEnd" | "message" | "move" | "cursor" | "hintAI" | "gameResult" | "drawOffer" | "drawDeclined" | "opponentReturned" | "claimUnavailable" | "timerTick" | "roomExpired" | "rateLimitExceeded";
+  type?: "rematchUpdate" | "rematchStart" | "connection" | "reconnection" | "gameStart" | "gameEnd" | "message" | "move" | "cursor" | "hintAI" | "gameResult" | "drawOffer" | "drawDeclined" | "opponentReturned" | "claimUnavailable" | "timerTick" | "roomExpired" | "rateLimitExceeded";
   userColor?: ChessColor;
   opponentColor?: ChessColor;
   gameState?: GameState;

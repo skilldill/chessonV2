@@ -1,3 +1,4 @@
+import type { RematchControls } from "../../types";
 import { WatchLink } from "./WatchLink";
 import { useCellSize } from '../../hooks/useCellSize';
 import { ChessBoard, GameResult, JSChessEngine } from 'react-chessboard-ui';
@@ -46,6 +47,7 @@ type GameScreenProps = {
   onSendRollbackPlayerMove: () => void;
   aiHintArrow: { from: [number, number]; to: [number, number] } | null;
 
+  rematch?: RematchControls;
   resultMessage?: string;
   offeredDraw?: boolean;
   drawDeclines: number;
@@ -69,6 +71,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
   onSendRollbackPlayerMove,
   aiHintArrow,
 
+  rematch,
   resultMessage,
   offeredDraw,
   drawDeclines,
@@ -368,6 +371,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
     <div className="grid grid-rows-[1fr_56px] h-full"  style={{ height: window.innerHeight }}>
       <div className="flex flex-col h-full justify-center">
         <ResultsActions
+          rematch={rematch}
           message={visibleResultMessage}
           onClose={handleCloseResults}
           tournamentId={gameState.gameType === "tournament" ? gameState.tournamentId : undefined}

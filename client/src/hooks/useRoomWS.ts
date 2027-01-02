@@ -1,5 +1,7 @@
+import { useHistory } from "react-router-dom";
 import { useRef, useState, useEffect } from "react";
 import type { 
+    RematchControls,
     WSServerMessage, 
     WSClientMessage, 
     GameState, 
@@ -103,6 +105,7 @@ function getResultMessageFromGameState(gameState: GameState) {
 }
 
 export const useRoomWS = (roomId: string, watchOnly = false) => {
+    const history = useHistory();
     const watching = useRef(watchOnly);
     const watchSuspended = useRef(false);
     const [watchUnavailable, setWatchUnavailable] = useState(false);
@@ -161,7 +164,11 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
                 startConnectionCheck();
             }
         }
-        if (nextGameState.gameEnded) setClaimableSince(undefined);
+        if (nextGameState.gameEnded) {
+            setClaimableSince(undefined);
+            // The server stops timer ticks after the result. Silence is normal while deciding on a rematch.
+            clearConnectionCheck();
+        }
         const offer = nextGameState.drawOffer;
         setOfferedDraw(!nextGameState.gameEnded && offer?.status === 'pending' && offer.to === nextGameState.player?.userId);
         setGameState(nextGameState);
@@ -209,6 +216,21 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
                     applyGameState(data.gameState);
                 }
                 break;
+
+            case 'rematchUpdate':
+                setGameState(prev => ({ ...prev, rematch: data.rematch }));
+                break;
+
+            case 'rematchStart': {
+                const profile = userCredentialsRef.current;
+                if (!data.roomId || !profile || watching.current) break;
+                localStorage.setItem('gameData', JSON.stringify({
+                    gameId: data.roomId, playerName: profile.userName, avatar: profile.avatar,
+                }));
+                disconnect();
+                history.replace('/game/' + encodeURIComponent(data.roomId));
+                break;
+            }
 
             case 'gameEnd':
                 setResultMessage(data.message);
@@ -470,6 +492,7 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
                 connectTimeoutRef.current = null;
             }
             setIsConnected(false);
+            setGameState(prev => ({ ...prev, rematch: undefined }));
             setClaimableSince(undefined);
             console.log('Disconnected from room', event.code, event.reason);
             clearConnectionCheck();
@@ -606,6 +629,12 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
         sendMessage({ type: 'resign', leave });
     };
 
+    const rematch: RematchControls | undefined = isConnected && gameState.gameEnded && gameState.rematch
+        ? {
+            ...gameState.rematch,
+            send: action => sendMessage({ type: 'rematch', action, offerId: gameState.rematch?.offerId }),
+        } : undefined;
+
     const claimAbsence = isConnected && !gameState.gameEnded && claimableSince !== undefined
         ? (outcome: 'win' | 'draw') => sendMessage({ type: 'absenceClaim', since: claimableSince, outcome })
         : undefined;
@@ -635,6 +664,7 @@ export const useRoomWS = (roomId: string, watchOnly = false) => {
 
         offeredDraw,
         drawDeclines,
+        rematch,
         claimAbsence,
         resultMessage,
 
