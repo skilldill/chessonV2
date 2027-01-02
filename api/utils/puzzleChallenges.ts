@@ -36,7 +36,7 @@ async function allAvailable(ids: (string | Types.ObjectId)[]) {
   return count === 100;
 }
 
-async function publicChallenge(id: string) {
+export async function publicChallenge(id: string) {
   const challenge = await findChallenge(id);
   if (!challenge || !(await allAvailable(challenge.puzzleIds))) return null;
   const { score, seconds, increment, expiresAt } = challenge;

@@ -1,0 +1,90 @@
+.friends-button, .friend-share, .fr-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 9px 16px; border-radius: 12px;
+  background: #ffffff0f; border: 1px solid #ffffff20; color: #f3f3fb;
+  cursor: pointer; font-size: 14px; line-height: 1.3; font-weight: 600;
+  transition: background .15s, transform .15s; overflow-wrap: anywhere;
+}
+.friends-button { position: relative; width: 44px; height: 44px; padding: 0; border-radius: 9px; }
+.friends-button span {
+  position: absolute; top: -6px; right: -7px; padding: 0 4px; min-width: 20px;
+  border: 2px solid #0a0a0e; border-radius: 12px; color: #07261c; background: #66efb2;
+  font-size: 11px; line-height: 16px; font-weight: 800; text-align: center;
+}
+.friend-share { width: 100%; max-width: 430px; background: #6659ec33; border-color: #9c92ff66; }
+.friend-share.compact { width: 40px; min-height: 40px; padding: 6px; }
+.timed-challenge + .friend-share, .grid + .friend-share { margin-top: 10px; }
+.fr-btn.primary { background: #513bea; border-color: #9389ff50; color: white; }
+.fr-btn.danger { background: #5a2430; color: #ffbccc; }
+:is(.friend-share,.friends-button,.fr-btn):hover { background: #38354b; }
+.fr-btn.primary:hover { background: #664fff; }
+:is(.friend-share,.friends-button,.fr-btn):active { transform: scale(.98); }
+.friend-panel button:disabled, .friend-toast button:disabled { opacity: .6; cursor: default; }
+.friends-screen { min-height: calc(100dvh - 77px); background: #050507; color: white; }
+.friends-screen.mobile { height: 100dvh; overflow-y: auto; }
+.friends-wrap { max-width: 830px; margin: auto; padding: 42px 24px 96px; }
+.fr-header, .friend-panel header, .friend-row, .fr-actions, .fr-filters, .fr-search, .friend-id, .fr-header h1 {
+  display: flex; align-items: center; gap: 10px;
+}
+.fr-header, .friend-panel header, .friend-row { justify-content: space-between; }
+.fr-header h1 { font-size: 32px; font-weight: 750; letter-spacing: -.03em; gap: 4px; }
+.fr-header a { display: grid; place-items: center; width: 36px; height: 44px; margin-left: -9px; }
+.fr-tabs { display: grid; grid-template-columns: 1fr 1fr 1.3fr; background: #14141a; padding: 5px;
+  border-radius: 16px; margin: 24px 0 16px; border: 1px solid #ffffff15; }
+.fr-tabs button, .fr-filters button { display: flex; align-items: center; justify-content: center;
+  gap: 7px; font-size: 15px; font-weight: 600; min-height: 42px; color: #b7b7c8; cursor: pointer; border-radius: 11px; }
+.fr-tabs button[aria-pressed=true] { color: white; background: #4f3cd4; }
+.fr-tabs span { padding: 1px 6px; font-size: 12px; border-radius: 8px; background: #ffffff1f; color: white; }
+.friend-panel, .friend-toast {
+  padding: 22px; background: #15151b; border: 1px solid #ffffff1c; border-radius: 22px; color: white;
+}
+.fr-filters { padding-bottom: 14px; gap: 4px; }
+.fr-filters button { padding: 0 14px; min-height: 36px; font-size: 14px; }
+.fr-filters button[aria-pressed=true] { background: #ffffff12; color: white; }
+.fr-login { color: #b6b6c8; font-size: 14px; margin-bottom: 12px; overflow-wrap: anywhere; }
+.friends-wrap h4 + p { overflow-wrap: anywhere; }
+.fr-search { padding-bottom: 12px; }
+.fr-search input { background: #08080d; color: white; font-size: 16px; border: 1px solid #ffffff2e;
+  padding: 10px 12px; min-width: 0; flex: 1; border-radius: 12px; }
+.friend-row { padding: 16px 0; border-top: 1px solid #ffffff15; }
+.friend-row:first-child { border-top: none; padding-top: 0; }
+.friend-row:last-child { padding-bottom: 0; }
+.friend-id, .fr-invite { min-width: 0; overflow-wrap: anywhere; }
+.friend-id b { display: block; font-size: 16px; font-weight: 650; }
+.friend-avatar { position: relative; flex: none; }
+.friend-avatar img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; }
+.friend-avatar i, .fr-filters i { display: block; width: 8px; height: 8px; border-radius: 50%; background: #62f4b0; }
+.friend-avatar i { position: absolute; right: 1px; bottom: 1px; box-sizing: content-box; border: 2px solid #15151b; }
+.friend-panel small { display: block; font-size: 13px; color: #b6b6c8; }
+.friend-panel em { color: #77ecbb; font-style: normal; }
+.fr-invite > b { display: block; margin: 10px 0 2px; color: #c5bdff; font-size: 15px; }
+.fr-actions { flex: none; gap: 8px; }
+.fr-empty { padding: 44px 12px; text-align: center; color: #b9b9cf; text-wrap: balance; }
+.fr-empty svg { margin: 0 auto 16px; color: #b4aaff; width: 40px; height: 40px; }
+.friend-panel [role=alert], .friend-toast [role=alert] { color: #ff9da7; margin: 8px 0; font-size: 14px; }
+.friend-picker { width: min(460px, 94vw); max-height: 80dvh; padding: 0; margin: auto; background: none;
+  border: 0; border-radius: 22px; overscroll-behavior: contain; }
+.friend-picker::backdrop { background: #030308b8; backdrop-filter: blur(7px); }
+.friend-panel header { margin-bottom: 16px; }
+.friend-panel header h2, .friend-toast h3 { font-weight: 700; font-size: 19px; overflow-wrap: anywhere; }
+.friend-panel header button { font-size: 24px; width: 40px; height: 40px; flex: none; cursor: pointer;
+  background: #ffffff0f; border-radius: 12px; }
+.friend-toast { position: fixed; z-index: 130; top: calc(88px + env(safe-area-inset-top)); right: 20px;
+  width: min(380px, 100vw - 32px); background: linear-gradient(125deg,#203b36,#1e1e30 80%);
+  border-color: #79ebc36b; box-shadow: 0 18px 50px #0009; }
+.friend-toast p { color: #d3eee7; margin: 6px 0 18px; font-size: 14px; }
+.friend-toast button { flex: 1; }
+@media (max-width: 560px) {
+  .friends-button { width: 40px; min-height: 40px; height: 40px; }
+  .friends-wrap { padding: 22px 14px 80px; }
+  .fr-header h1 { font-size: 25px; gap: 0; }
+  .fr-tabs { padding: 4px; margin: 18px 0 12px; grid-template-columns: .95fr .95fr 1.4fr; }
+  .fr-tabs button { font-size: clamp(11px,3.3vw,14px); gap: 3px; flex-wrap: wrap; }
+  .fr-tabs span { padding: 1px 4px; font-size: 11px; }
+  .friend-panel { padding: 14px; border-radius: 18px; }
+  .friend-avatar img { width: 40px; height: 40px; }
+  .friends-screen .friend-row { align-items: stretch; flex-direction: column; gap: 14px; }
+  .fr-actions .fr-btn:first-child { flex: 1; }
+  .fr-btn { font-size: 13px; padding: 9px 12px; }
+  .friend-toast { top: calc(66px + env(safe-area-inset-top)); right: 16px; padding: 16px; }
+}

@@ -1,3 +1,4 @@
+import { InvitationToast } from "../../friends/FriendTools";
 import { useLocation } from "react-router-dom";
 import { useHotPuzzleStreak } from "../ProfileScreen/profileData";
 import { InstallAppButton } from '../../components/InstallApp';
@@ -28,7 +29,7 @@ function subscribeConnection(check: () => void) {
 }
 
 function HomeScreen() {
-  const online = useSyncExternalStore(subscribeConnection, () => navigator.onLine);
+  const online = useSyncExternalStore(subscribeConnection, () => navigator.onLine, () => true);
   return online ? <OnlineHome /> : <OfflineHome />;
 }
 
@@ -41,7 +42,7 @@ const OnlineHome: React.FC = () => {
   const puzzleBadges = [t("puzzles.hints"), t("puzzles.moveHistory")];
   if (hotStreak) puzzleBadges.push(t("puzzles.streakBadge", { count: hotStreak }));
   const { createRoom, isCreating } = useCreateRoom();
-  const { quickPlayLabel, opponentWaiting, openQuickPlay } = useQuickPlayEntry();
+  const { invitation, quickPlayLabel, opponentWaiting, openQuickPlay } = useQuickPlayEntry();
   const [clockReady, setClockReady] = useState(false);
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
@@ -64,6 +65,7 @@ const OnlineHome: React.FC = () => {
 
   return (
     <div data-idle-home={!isCreating && !isBotModalOpen && !isTimeModalOpen ? "" : undefined} className="relative min-h-full w-full overflow-y-auto bg-[#050507] text-white" style={{ height: window.innerHeight }}>
+      {invitation && !isCreating && !isBotModalOpen && !isTimeModalOpen && <InvitationToast key={invitation.id} notice={invitation} />}
       <div className="fixed top-0 left-0 right-0 z-1"><AppTopBar /></div>
       <div className="mx-auto flex w-full max-w-[432px] flex-col gap-4 px-4 pb-8 pt-[74px]">
         <div className="grid auto-rows-fr gap-4">

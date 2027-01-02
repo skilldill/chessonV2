@@ -1,3 +1,4 @@
+import { FriendsScreen } from "./friends/FriendsScreen";
 import { AppUpdate } from "./components/AppUpdate";
 import { BrowserRouter, Redirect, Route, Switch } from 'react-router-dom';
 
@@ -21,17 +22,18 @@ import { CreateTournamentScreen, TournamentRoomScreen } from './screens/Tourname
 import { HomeRedirect } from './components/HomeRedirect/HomeRedirect';
 import { MainAuthGuard } from './components/HomeRedirect/MainAuthGuard';
 import { Snowfall } from './components/Snowfall/Snowfall';
-import { useUserAppearancePreload } from './hooks/useUserAppearancePreload';
+import { useUserAppearancePreload, ProfileContext } from './hooks/useUserAppearancePreload';
 import { GameAnalysisScreen } from './screens/GameAnalysisScreen/GameAnalysisScreen';
 import PuzzleListScreen from './screens/PuzzleListScreen/PuzzleListScreen';
 import { ChallengeScreen, TimedPuzzleScreen } from "./screens/TimedPuzzleScreen/TimedPuzzleScreen";
 import PuzzleScreen from './screens/PuzzleScreen/PuzzleScreen';
 
 const App: React.FC = () => {
-  useUserAppearancePreload();
+  const profile = useUserAppearancePreload();
 
   return (
     <BrowserRouter>
+      <ProfileContext.Provider value={profile}>
       <Switch>
         <Route exact path="/game/:roomId">
           <AppScreen />
@@ -88,12 +90,14 @@ const App: React.FC = () => {
         <Route exact path="/reset-password">
           <ResetPasswordScreen />
         </Route>
+        <Route exact path="/friends" component={FriendsScreen} />
         <Route exact path="/profile">
           <ProfileScreen />
         </Route>
       </Switch>
       <AppUpdate />
       <Snowfall />
+      </ProfileContext.Provider>
     </BrowserRouter>
   );
 };

@@ -1,3 +1,4 @@
+import { ShareWithFriend } from "../../friends/FriendTools";
 import { useEffect, useRef, useState } from "react";
 import { Link, useHistory, useLocation, useParams } from "react-router-dom";
 import { API_PREFIX, TOURNAMENT_WS_URL } from "../../constants/api";
@@ -739,6 +740,7 @@ export function TournamentRoomScreen() {
               >
                 {isShareCopied ? t("tournament.shareCopied") : t("tournament.share")}
               </button>
+              <ShareWithFriend kind="tournament" target={tournamentId} label={t("friends.shareTournament")} />
               <button
                 type="button"
                 onClick={handleShareBroadcast}
@@ -746,6 +748,7 @@ export function TournamentRoomScreen() {
               >
                 {isBroadcastCopied ? t("tournament.broadcastCopied") : t("tournament.shareBroadcast")}
               </button>
+              <ShareWithFriend kind="broadcast" target={tournamentId} label={t("friends.shareBroadcast")} />
             </div>
           )}
 

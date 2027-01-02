@@ -22,6 +22,7 @@ const LoginScreen: React.FC = () => {
         });
         const data = await response.json();
         if (data.success) {
+          window.dispatchEvent(new Event("chesson-profile-updated"));
           history.replace(destination);
         }
       } catch {
@@ -46,6 +47,7 @@ const LoginScreen: React.FC = () => {
       const data = await response.json();
 
       if (data.success) {
+        window.dispatchEvent(new Event("chesson-profile-updated"));
         history.replace(destination);
       } else {
         setError(data.error || t("auth.loginErrorDefault"));

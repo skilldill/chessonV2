@@ -1,3 +1,4 @@
+import { ShareWithFriend } from "../../friends/FriendTools";
 import { memo, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -347,6 +348,7 @@ function AnalysisPageShell({
   onShareGame: () => void;
   isShareCopied: boolean;
 }) {
+  const { gameId } = useParams<{ gameId: string }>();
   const { t } = useTranslation();
 
   return (
@@ -364,6 +366,7 @@ function AnalysisPageShell({
 
           <img src="/chesson-logo.svg" alt="Chesson" className="h-6 w-auto" />
 
+          <div className="absolute right-12"><ShareWithFriend compact kind="analysis" target={gameId} /></div>
           <button
             type="button"
             onClick={onShareGame}
@@ -570,6 +573,7 @@ function CreateFromPositionModal({
                   : t("analysis.copyFriendLink")}
           </button>
         </div>
+        {mode === "friend" && fen && <ShareWithFriend kind="game" settings={{ minutes: 10, increment: 0, hints: false, fen }} />}
       </div>
     </div>
   );

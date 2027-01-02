@@ -1,3 +1,4 @@
+import { ShareWithFriend } from "../../friends/FriendTools";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -534,6 +535,7 @@ function CreateFromPositionModal({
                   : t("analysis.copyFriendLink")}
           </button>
         </div>
+        {mode === "friend" && fen && <ShareWithFriend kind="game" settings={{ minutes: 10, increment: 0, hints: false, fen }} />}
       </div>
     </div>
   );

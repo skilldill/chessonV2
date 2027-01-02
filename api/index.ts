@@ -1,3 +1,4 @@
+import { registerFriends, markOnline, markOffline, pruneFriends } from './utils/friends';
 import { Elysia, t } from 'elysia';
 import { connectDB } from './config/database';
 import { ElysiaWS } from 'elysia/ws';
@@ -456,6 +457,7 @@ function checkRateLimit(userId: string): boolean {
 // Функция для очистки неактивных комнат
 function cleanupInactiveRooms() {
   roomCreationRequests.cleanup();
+  pruneFriends();
   const now = Date.now();
   let cleanedCount = 0;
   
@@ -993,6 +995,7 @@ async function getAuthenticatedUserFromHeaders(headers: { cookie?: string | null
     return null;
   }
 
+  markOnline(String(user._id));
   return {
     userId: (user._id as mongoose.Types.ObjectId).toString(),
     userName: user.name || user.login,
@@ -2852,6 +2855,7 @@ app.get('/api/auth/me', async ({ headers, set }) => {
       };
     }
 
+    markOnline(String(user._id));
     const appearance = (user as any).appearance || {};
     return {
       success: true,
@@ -2939,7 +2943,10 @@ app.get('/api/auth/ws-token', async ({ headers, set }) => {
 });
 
 // Выход из системы
-app.post('/api/auth/logout', ({ set }) => {
+app.post('/api/auth/logout', async ({ headers, set }) => {
+  const token = parseCookiesFromHeader(headers.cookie || '').authToken;
+  const payload = token && await verifyToken(token);
+  if (payload && payload.userId) markOffline(payload.userId);
   // Удаляем cookie, устанавливая его с истекшим сроком действия
   set.headers['Set-Cookie'] = 'authToken=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0';
   return {
@@ -5027,6 +5034,36 @@ app.post('/api/tournaments/:id/decline-tie-break', async ({ params, headers, set
   }
 });
 
+const homeInvitation = registerFriends(app, getAuthenticatedUserFromHeaders, {
+  create: ({ minutes, increment, hints, fen }) => createRoomWithConfig({
+    whiteTimer: minutes * 60, blackTimer: minutes * 60, increment, withAIhints: hints, currentFEN: fen,
+  }).roomId,
+  waiting(target, sender) {
+    const room = rooms.get(target);
+    if (!room || room.botSettings || room.tournament || room.rematchSeats ||
+        room.users.size !== 1 || room.gameState.gameStarted || room.gameState.gameEnded) return;
+    const player = Array.from(room.users.values())[0];
+    const timer = room.gameState.timer;
+    if (player?.registeredUserId?.toString() !== sender || !player.isConnected ||
+        player.ws.raw.readyState !== WebSocket.OPEN || !timer) return;
+    return (timer.initialWhiteTime / 60) + ' + ' + (timer.whiteIncrement ?? 0);
+  },
+  live: target => {
+    const room = rooms.get(target);
+    return !!room && isLiveGame(room);
+  },
+  connectedPlayers() {
+    const connected = new Set<string>();
+    for (const room of rooms.values()) {
+      if (room.gameState.gameEnded) continue;
+      for (const player of room.users.values()) {
+        if (player.isConnected && player.registeredUserId) connected.add(player.registeredUserId.toString());
+      }
+    }
+    return connected;
+  },
+});
+
 app.get('/api/random-match/status', async ({ query, headers, set }) => {
   try {
     const timeControl = getRandomMatchTimeConfig(
@@ -5039,7 +5076,11 @@ app.get('/api/random-match/status', async ({ query, headers, set }) => {
       (query as any)?.guestId
     );
     set.headers['Cache-Control'] = 'private, no-store';
-    return randomMatchQueue.status(timeControl, participantId ?? undefined, normalizeGuestId(query.connectionId) ?? undefined);
+    const result = randomMatchQueue.status(timeControl, participantId ?? undefined, normalizeGuestId(query.connectionId) ?? undefined);
+    if (query.home === '1' && participantId?.startsWith('user:') && result.status === 'idle') {
+      return { ...result, invitation: homeInvitation(participantId.slice(5)) };
+    }
+    return result;
   } catch (error: any) {
     console.error('Random match status error:', error);
     set.status = 500;

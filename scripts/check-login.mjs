@@ -21,6 +21,7 @@ for (const app of ['client', 'mobile']) {
     const user = { login: 'player', name: 'Knight', avatar: '2' };
     let navigations = 0;
     let profileRequests = 0;
+    let friendRequests = 0;
     await page.routeWebSocket('**/*', socket => socket.close());
     await page.route('**/*', route => {
       const request = route.request();
@@ -29,6 +30,10 @@ for (const app of ['client', 'mobile']) {
       if (url.pathname.endsWith('/auth/login')) {
         signedIn = request.postDataJSON().password === 'valid';
         return route.fulfill({ json: signedIn ? { success: true, user } : { success: false, error: 'Invalid login' } });
+      }
+      if (url.pathname.endsWith('/friends') && url.searchParams.get('summary') === '1') {
+        friendRequests++;
+        return route.fulfill({ json: { success: true, online: 2 } });
       }
       if (url.pathname.endsWith('/auth/me')) {
         return route.fulfill({ json: signedIn ? { success: true, user } : { success: false } });
@@ -48,7 +53,7 @@ for (const app of ['client', 'mobile']) {
       return route.fulfill({ path: fileURLToPath(new URL(file, dist)) });
     });
 
-    return { page, origin, user, navigations: () => navigations, profileRequests: () => profileRequests };
+    return { page, origin, user, friendRequests: () => friendRequests, navigations: () => navigations, profileRequests: () => profileRequests };
   }
 
   test(`${app}: home only highlights puzzles for a signed-in streak of four or more`, async t => {
@@ -132,7 +137,7 @@ for (const app of ['client', 'mobile']) {
   });
 
   test(`${app}: login replaces the guest link with the profile without reloading`, async t => {
-    const { page, origin, user, navigations, profileRequests } = await setup(t);
+    const { page, origin, user, navigations, profileRequests, friendRequests } = await setup(t);
     await page.goto(origin + '/');
     const login = page.locator('a[href="/login"]');
     const card = page.locator('a[href="/puzzles"]');
@@ -141,6 +146,11 @@ for (const app of ['client', 'mobile']) {
     assert.equal(await card.locator('.streak-flame').count(), 0);
     assert.equal(await card.getByText(/^Серия /).count(), 0);
     assert.equal(profileRequests(), 0);
+    const friends = page.locator('a[href="/friends"]');
+    const language = page.getByText('RU', { exact: true });
+    await language.waitFor();
+    assert.equal(await friends.count(), 0);
+    assert.equal(friendRequests(), 0);
     await login.click();
     await page.locator('input[type="text"]').fill(user.login);
     const password = page.locator('input[type="password"]');
@@ -154,6 +164,14 @@ for (const app of ['client', 'mobile']) {
     await page.waitForURL(origin + '/main');
     await page.locator('button[title="@Knight"] img').waitFor();
     assert.equal(await login.count(), 0);
+    await friends.getByText('2', { exact: true }).waitFor();
+    assert.equal(await language.count(), 0);
+    assert.equal(friendRequests(), 1);
+    await card.click();
+    await page.waitForURL(origin + '/puzzles');
+    await page.goBack();
+    await friends.getByText('2', { exact: true }).waitFor();
+    assert.equal(friendRequests(), 2);
     assert.equal(navigations(), 1);
   });
 

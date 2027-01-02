@@ -1,3 +1,4 @@
+import { ShareWithFriend } from "../../friends/FriendTools";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -102,25 +103,30 @@ export function ShareChallenge({ receipt, reply }: { receipt: string; reply: boo
   const [status, setStatus] = useState<"copied" | "manual" | "error">();
   const input = useRef<HTMLInputElement>(null);
 
+  async function prepareLink() {
+    let url = link;
+    if (!url) {
+      const response = await fetch(endpoint, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ receipt }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success || !validId.test(data.id)) throw new Error();
+      const invite = new URL("/challenge/" + data.id, window.location.origin);
+      // One production URL for both apps. The reverse proxy routes phones to mobile.
+      if (invite.hostname === "mobile.chesson.me") invite.hostname = "game.chesson.me";
+      if (i18n.resolvedLanguage === "en") invite.searchParams.set("lang", "en");
+      url = invite.href;
+      setLink(url);
+    }
+    return url;
+  }
+
   async function share() {
     setBusy(true);
     setStatus(undefined);
     try {
-      let url = link;
-      if (!url) {
-        const response = await fetch(endpoint, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ receipt }),
-        });
-        const data = await response.json();
-        if (!response.ok || !data.success || !validId.test(data.id)) throw new Error();
-        const invite = new URL("/challenge/" + data.id, window.location.origin);
-        // One production URL for both apps. The reverse proxy routes phones to mobile.
-        if (invite.hostname === "mobile.chesson.me") invite.hostname = "game.chesson.me";
-        if (i18n.resolvedLanguage === "en") invite.searchParams.set("lang", "en");
-        url = invite.href;
-        setLink(url);
-      }
+      const url = await prepareLink();
       try {
         await navigator.clipboard.writeText(url);
         setStatus("copied");
@@ -150,6 +156,7 @@ export function ShareChallenge({ receipt, reply }: { receipt: string; reply: boo
       </span>
       <img src={BlackKnight} alt="" draggable={false} />
     </button>
+    <ShareWithFriend kind="challenge" prepare={async () => new URL(await prepareLink()).pathname.split("/")[2]} />
     {link && <input ref={input} readOnly aria-label={t("challenge.link")} value={link}
       className="mt-3 w-full select-text rounded-lg border border-white/20 bg-black/25 p-2 text-sm"
       onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()} />}

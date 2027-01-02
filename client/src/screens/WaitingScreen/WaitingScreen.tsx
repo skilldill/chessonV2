@@ -1,5 +1,6 @@
+import { ShareWithFriend } from "../../friends/FriendTools";
 import type { FC } from "react";
-import { useHistory } from "react-router-dom";
+import { useHistory, useParams } from "react-router-dom";
 import { ShareLinkBlock } from "../../components/ShareLinkBlock/ShareLinkBlock";
 import { useTranslation } from "react-i18next";
 
@@ -9,6 +10,7 @@ type WaitingScreenProps = {
 
 export const WaitingScreen: FC<WaitingScreenProps> = ({ onLeave }) => {
     const { t } = useTranslation();
+    const { roomId } = useParams<{ roomId: string }>();
     const history = useHistory();
 
     const handleLeave = () => {
@@ -19,6 +21,7 @@ export const WaitingScreen: FC<WaitingScreenProps> = ({ onLeave }) => {
     return (
         <div className="w-full h-[100vh] flex flex-col justify-center items-center gap-4 px-4">
             <ShareLinkBlock onClose={handleLeave} />
+            <ShareWithFriend kind="game" target={roomId} />
             <button
                 type="button"
                 onClick={handleLeave}

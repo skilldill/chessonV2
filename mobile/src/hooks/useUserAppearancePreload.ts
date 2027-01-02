@@ -1,27 +1,8 @@
-import { useEffect } from 'react';
-import { API_PREFIX } from '../constants/api';
-import { setChessboardThemeToStorage } from '../utils/appearanceStorage';
+import { createContext } from "react";
+import { useProfileData } from "./useProfileData";
 
-/**
- * Загружает данные пользователя при заходе в приложение и сохраняет тему доски в localStorage.
- * Должен вызываться в App при монтировании.
- */
-export const useUserAppearancePreload = () => {
-  useEffect(() => {
-    const loadAndSaveAppearance = async () => {
-      try {
-        const response = await fetch(`${API_PREFIX}/auth/me`, {
-          credentials: 'include',
-        });
-        const data = await response.json();
-        if (data.success && data.user?.appearance?.chessboardTheme) {
-          setChessboardThemeToStorage(data.user.appearance.chessboardTheme);
-        }
-      } catch {
-        // Не авторизован — оставляем сохранённую тему или default
-      }
-    };
+type HeaderProfile = Pick<ReturnType<typeof useProfileData>, "login" | "name" | "avatarIndex" | "loading">;
+export const ProfileContext = createContext<HeaderProfile>({ login: "", name: "", avatarIndex: 0, loading: true });
 
-    loadAndSaveAppearance();
-  }, []);
-};
+// The header and sharing controls use the same session request as the board theme.
+export const useUserAppearancePreload = useProfileData;

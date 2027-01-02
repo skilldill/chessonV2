@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { FriendsButton } from "../../friends/FriendTools";
+import { useContext, useState } from "react";
 import { Link, useHistory, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { MEM_AVATARS } from "../../constants/avatars";
-import { useProfileData } from "../../hooks/useProfileData";
+import { ProfileContext } from "../../hooks/useUserAppearancePreload";
 
 const accountButton = "flex h-10 w-10 min-[380px]:w-[106px] items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-2 text-xs font-semibold text-white/85 transition active:scale-[0.98]";
 
@@ -10,7 +11,7 @@ export const AppTopBar = () => {
   const { i18n, t } = useTranslation();
   const history = useHistory();
   const location = useLocation();
-  const { name, avatarIndex, loading } = useProfileData();
+  const { name, avatarIndex, loading } = useContext(ProfileContext);
   const isEnglish = (i18n.resolvedLanguage || i18n.language || "en").startsWith("en");
   const currentLanguage = isEnglish ? "en" : "ru";
   const currentLanguageLabel = isEnglish ? "EN" : "RU";
@@ -65,14 +66,16 @@ export const AppTopBar = () => {
                 </Link>
               ) : null}
 
-              <button
-                type="button"
-                onClick={handleOpenLanguageModal}
-                className={!loading && name ? accountButton : "h-[34px] min-w-[42px] rounded-lg border border-white/20 bg-white/5 px-2 text-xs font-semibold text-white"}
-                aria-label={t("language.chooseTitle")}
-              >
-                {currentLanguageLabel}
-              </button>
+              {!loading && (name ? <FriendsButton /> : (
+                <button
+                  type="button"
+                  onClick={handleOpenLanguageModal}
+                  className="h-[34px] min-w-[42px] rounded-lg border border-white/20 bg-white/5 px-2 text-xs font-semibold text-white"
+                  aria-label={t("language.chooseTitle")}
+                >
+                  {currentLanguageLabel}
+                </button>
+              ))}
             </div>
           </div>
         </div>

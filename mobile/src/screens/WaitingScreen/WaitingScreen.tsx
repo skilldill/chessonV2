@@ -1,3 +1,4 @@
+import { ShareWithFriend } from "../../friends/FriendTools";
 import { ChessButton } from '../../components/ChessButton/ChessButton';
 import ShareIconSVG from '../../assets/share-icon.svg';
 import ShareLinkSVG from '../../assets/shared-link.svg';
@@ -86,6 +87,7 @@ const WaitingScreen: React.FC<WaitingScreenProps> = ({ onLeave }) => {
               </span>
             </div>
           </ChessButton>
+          <ShareWithFriend kind="game" target={roomId} />
           {typeof navigator.share === 'function' && (
             <ChessButton onClick={handleShare} className="bg-white/10 border border-white/15">
               <div className="flex items-center justify-center gap-2">

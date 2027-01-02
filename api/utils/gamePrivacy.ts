@@ -1,3 +1,4 @@
+import { removeSocialData } from './friends';
 import type { HydratedDocument, Types } from 'mongoose';
 import { Game, type IGame } from '../models/Game';
 import { User } from '../models/User';
@@ -54,6 +55,7 @@ export async function deleteUserAndAnonymizeGames(id: Types.ObjectId) {
       { timestamps: false },
     );
     // Keep the account available for a retry if the history update fails.
+    await removeSocialData(String(id));
     await User.deleteOne({ _id: id });
     return modifiedCount;
   });

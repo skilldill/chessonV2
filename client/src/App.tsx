@@ -1,3 +1,4 @@
+import { FriendsScreen } from "./friends/FriendsScreen";
 import { AppUpdate } from "./components/AppUpdate";
 
 import { AppScreen } from "./screens/AppScreen/AppScreen";
@@ -35,7 +36,7 @@ import Cat6PNG from "./assets/avatars/cat_6.png";
 import Cat7PNG from "./assets/avatars/cat_7.png";
 import Cat8PNG from "./assets/avatars/cat_8.png";
 import { useRestoreGame } from "./hooks/useRestoreGame";
-import { useUserAppearancePreload } from "./hooks/useUserAppearancePreload";
+import { useUserAppearancePreload, ProfileContext } from "./hooks/useUserAppearancePreload";
 import { CreateCustomFenRoomScreen } from "./screens/CreateCustomFenRoomScreen/CreateCustomFenRoomScreen";
 import { CreateTournamentScreen, TournamentRoomScreen } from "./screens/TournamentScreen/TournamentScreen";
 import { GameAnalysisScreen } from "./screens/GameAnalysisScreen/GameAnalysisScreen";
@@ -99,6 +100,7 @@ function AppRoutes() {
         <Route exact path="/signup-success" component={SignupSuccessScreen} />
         <Route exact path="/forgot-password" component={ForgotPasswordScreen} />
         <Route exact path="/reset-password" component={ResetPasswordScreen} />
+        <Route exact path="/friends" component={FriendsScreen} />
         <Route exact path="/profile" component={ProfileScreen} />
       </Switch>
       <AppUpdate />
@@ -110,12 +112,14 @@ function App() {
   // Используем хук для холодной прогрузки всех изображений
   useImagePreloader(ALL_IMAGES);
   // Предзагрузка темы доски в localStorage при заходе в приложение
-  useUserAppearancePreload();
+  const profile = useUserAppearancePreload();
 
   return (
     <Router>
+      <ProfileContext.Provider value={profile}>
       <AppRoutes />
       <Snowfall />
+      </ProfileContext.Provider>
     </Router>
   );
 }

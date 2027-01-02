@@ -4,6 +4,7 @@ import { setChessboardThemeToStorage } from "../utils/appearanceStorage";
 
 export const useProfileData = () => {
   const [joined, setJoined] = useState("");
+  const [login, setLogin] = useState("");
   const [name, setName] = useState("");
   const [avatarIndex, setAvatarIndex] = useState(0);
   const [chessboardTheme, setChessboardTheme] = useState("default");
@@ -26,12 +27,16 @@ export const useProfileData = () => {
         if (signal.aborted) return;
 
         if (data.success && data.user) {
+          setLogin(data.user.login);
           setJoined(data.user.createdAt || "");
           setName(data.user.name || data.user.login);
           setAvatarIndex(parseInt(data.user.avatar || "0"));
           const theme = data.user.appearance?.chessboardTheme || "default";
           setChessboardTheme(theme);
           setChessboardThemeToStorage(theme);
+        } else {
+          setLogin("");
+          setName("");
         }
       } catch (err) {
         if (!signal.aborted) console.error("Error loading profile:", err);
@@ -50,6 +55,7 @@ export const useProfileData = () => {
 
   return {
     joined,
+    login,
     name,
     avatarIndex,
     chessboardTheme,

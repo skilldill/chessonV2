@@ -92,7 +92,8 @@ function ProfileMenu({ profile, onSettings }: { profile: ReturnType<typeof usePr
 }
 
 function Settings({ profile, close }: { profile: ReturnType<typeof useProfile>; close: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [language, setLanguage] = useState(i18n.language.startsWith("en") ? "en" : "ru");
   const [avatar, setAvatar] = useState(profile.avatarIndex);
   const [theme, setTheme] = useState(profile.chessboardTheme);
   const [name, setName] = useState(profile.name);
@@ -100,12 +101,21 @@ function Settings({ profile, close }: { profile: ReturnType<typeof useProfile>; 
   return <Modal title={t("profile.settings")} close={close}>
     <form onSubmit={async event => {
       event.preventDefault();
-      if (await profile.saveProfile(avatar, theme, name.trim())) close();
-      else setFailed(true);
+      if (await profile.saveProfile(avatar, theme, name.trim())) {
+        await i18n.changeLanguage(language);
+        close();
+      } else setFailed(true);
     }}>
       <label>{t("profile.displayName")}
         <input value={name} onChange={event => setName(event.target.value)} maxLength={50} required />
       </label>
+      <fieldset>
+        <legend>{t("language.label")}</legend>
+        <div className="pf-themes">
+          {["ru", "en"].map(code => <button key={code} type="button" aria-pressed={language === code}
+            onClick={() => setLanguage(code)}>{code === "ru" ? "Русский" : "English"}</button>)}
+        </div>
+      </fieldset>
       <fieldset>
         <legend>{t("profile.chooseAvatar")}</legend>
         <div className="pf-avatars">
