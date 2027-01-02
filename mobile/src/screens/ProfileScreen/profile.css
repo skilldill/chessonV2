@@ -16,7 +16,7 @@
 .pf-screen small { font-size: 13px; font-weight: 400; color: var(--muted); }
 .pf-between, .pf-user, .pf-meta, .pf-game, .pf-range, .pf-menu-actions button, .pf-legend { display: flex; align-items: center; gap: 10px; }
 .pf-between { justify-content: space-between; }
-.pf-layout nav { color: var(--muted); font-weight: 500; }
+.pf-layout nav { font-weight: 750; }
 .pf-layout nav > a { padding-block: 8px; }
 .pf-menu { position: relative; }
 .pf-menu-trigger { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; }

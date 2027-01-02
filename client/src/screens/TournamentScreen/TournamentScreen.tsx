@@ -290,9 +290,24 @@ export function CreateTournamentScreen() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-77px)] text-white px-4 py-10">
-      <main className="mx-auto flex w-full max-w-[520px] flex-col gap-5">
-        <h1 className="text-2xl font-bold">{t("tournament.newTitle")}</h1>
+    <div className="min-h-[calc(100vh-77px)] text-white px-4 py-4">
+      <main className="mx-auto flex w-full max-w-[1120px] px-[24px] flex-col gap-5">
+        <nav className="">
+          <div className="-ml-2 flex items-center gap-1 text-[26px] sm:text-4xl">
+            <Link to="/main" aria-label={t("puzzles.goHome")} title={t("puzzles.goHome")}
+              className="grid size-11 shrink-0 place-items-center rounded-xl transition-colors hover:bg-white/10 focus-visible:outline-2">
+              <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M16 4 8 12l8 8" />
+              </svg>
+            </Link>
+            <h1 className="font-bold">{t("tournament.onlineTitle")}</h1>
+          </div>
+        </nav>
+
+        {/* <h1 className="text-2xl font-bold">{t("tournament.newTitle")}</h1> */}
+        
+        
         <label className="flex flex-col gap-2 text-sm text-white/70">
           {t("tournament.titleLabel")}
           <input

@@ -240,7 +240,17 @@ export default function ProfileScreen() {
     <div className="relative h-14"><AppTopBar /></div>
     <div className="pf-layout">
       <nav className="pf-between">
-        <Link to="/main">← {t("puzzles.goHome")}</Link>
+        <div className="-ml-2 flex items-center gap-1 text-[26px] sm:text-4xl">
+          <Link to="/main" aria-label={t("puzzles.goHome")} title={t("puzzles.goHome")}
+            className="grid size-11 shrink-0 place-items-center rounded-xl transition-colors hover:bg-white/10 focus-visible:outline-2">
+            <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M16 4 8 12l8 8" />
+            </svg>
+          </Link>
+          <h1>{t("profile.title")}</h1>
+        </div>
+
         <ProfileMenu profile={profile} onSettings={() => edit(true)} />
       </nav>
       {profile.name && <header className="pf-between">
