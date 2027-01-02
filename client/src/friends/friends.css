@@ -7,9 +7,20 @@
 }
 .friends-button { position: relative; width: 44px; height: 44px; padding: 0; border-radius: 9px; }
 .friends-button span {
+  display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
   position: absolute; top: -6px; right: -7px; padding: 0 4px; min-width: 20px;
   border: 2px solid #0a0a0e; border-radius: 12px; color: #07261c; background: #66efb2;
   font-size: 11px; line-height: 16px; font-weight: 800; text-align: center;
+}
+.friends-button span::before {
+  content: attr(data-label); max-width: 0; overflow: hidden; opacity: 0;
+  transition: max-width .22s ease, margin-right .22s ease, opacity .16s ease;
+}
+.friends-button:is(:hover, :focus-visible) span::before {
+  max-width: 4em; margin-right: 3px; opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .friends-button span::before { transition: none; }
 }
 .friend-share { width: 100%; max-width: 430px; background: #6659ec33; border-color: #9c92ff66; }
 .friend-share.compact { width: 40px; min-height: 40px; padding: 6px; }
@@ -22,7 +33,7 @@
 .friend-panel button:disabled, .friend-toast button:disabled { opacity: .6; cursor: default; }
 .friends-screen { min-height: calc(100dvh - 77px); background: #050507; color: white; }
 .friends-screen.mobile { height: 100dvh; overflow-y: auto; }
-.friends-wrap { max-width: 830px; margin: auto; padding: 42px 24px 96px; }
+.friends-wrap { max-width: 1120px; margin: auto; padding: 20px 24px 96px; }
 .fr-header, .friend-panel header, .friend-row, .fr-actions, .fr-filters, .fr-search, .friend-id, .fr-header h1 {
   display: flex; align-items: center; gap: 10px;
 }

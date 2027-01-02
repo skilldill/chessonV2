@@ -53,6 +53,11 @@ const charts = {
     hint: 'Players who finished a game, by Moscow date. Returning players also played on an earlier day. Guests are counted when a browser ID is available.',
     unit: 'player',
   },
+  friendships: {
+    title: 'New friendships per day',
+    hint: 'Each accepted request counts once, even if the friends later remove each other. Moscow time (UTC+3).',
+    unit: 'friendship',
+  },
   puzzles: {
     title: 'Puzzles solved per day',
     hint: 'Recorded completions, including repeat solves. Moscow time (UTC+3).',
@@ -150,7 +155,7 @@ function DailyChart({ days, unit, title, breakdown, onBreakdownChange }: {
 
   return (
     <>
-      {(showStack || unit === 'open') && (
+      {(showStack || unit === 'open' || unit === 'friendship') && (
         <div className="games-chart-period-total">
           <p className="games-chart-value">
             <strong>{countFormat.format(days.reduce((total, day) => total + day.count, 0))}</strong>

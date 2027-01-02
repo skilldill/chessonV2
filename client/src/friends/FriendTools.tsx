@@ -27,10 +27,11 @@ export function FriendsButton() {
       .then(data => setCount(data.online)).catch(() => { if (!controller.signal.aborted) setCount(undefined); });
     return () => controller.abort();
   }, [homeKey]);
-  return <Link to="/friends" className="friends-button" title={t("friends.title")}
-      aria-label={t("friends.title") + (homeKey && count !== undefined ? " · " + t("friends.count", { count }) : "")}>
+  const showOnline = !!homeKey && count !== undefined && count > 0;
+  return <Link to="/friends" className="friends-button"
+      aria-label={t("friends.title") + (showOnline ? " · " + t("friends.count", { count }) : "")}>
     <FriendsIcon />
-    {homeKey && count !== undefined && <span>{count}</span>}
+    {showOnline && <span aria-hidden="true" data-label={t("friends.online")}>{count}</span>}
   </Link>;
 }
 
@@ -46,7 +47,7 @@ export function Identity({ person }: { person: Person }) {
 }
 
 type ShareProps = {
-  kind: Kind; target?: string; settings?: Settings; prepare?: () => Promise<string>;
+  kind: Kind; target?: string; settings?: Settings;
   compact?: boolean; label?: string;
 };
 
@@ -65,7 +66,7 @@ export function ShareWithFriend(props: ShareProps) {
   </>;
 }
 
-function FriendPicker({ kind, target, settings, prepare, close, label }: ShareProps & { close: () => void }) {
+function FriendPicker({ kind, target, settings, close, label }: ShareProps & { close: () => void }) {
   const { t } = useTranslation();
   const history = useHistory();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -86,7 +87,7 @@ function FriendPicker({ kind, target, settings, prepare, close, label }: SharePr
     setFailed(false);
     setBusy(to);
     try {
-      const result = await inviteFriend(to, kind, prepare ? await prepare() : target, settings);
+      const result = await inviteFriend(to, kind, target, settings);
       if (settings) history.push("/game/" + result.target);
       else setSent(prev => [...prev, to]);
     } catch { setFailed(true); }

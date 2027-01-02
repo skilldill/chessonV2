@@ -98,7 +98,8 @@ export function Comparison({ solved, target }: { solved: number; target: number 
 
 export function ShareChallenge({ receipt, reply }: { receipt: string; reply: boolean }) {
   const { t, i18n } = useTranslation();
-  const [link, setLink] = useState("");
+  const [challenge, setChallenge] = useState<{ id: string; url: string }>();
+  const link = challenge?.url;
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<"copied" | "manual" | "error">();
   const input = useRef<HTMLInputElement>(null);
@@ -117,7 +118,7 @@ export function ShareChallenge({ receipt, reply }: { receipt: string; reply: boo
       if (invite.hostname === "mobile.chesson.me") invite.hostname = "game.chesson.me";
       if (i18n.resolvedLanguage === "en") invite.searchParams.set("lang", "en");
       url = invite.href;
-      setLink(url);
+      setChallenge({ id: data.id, url });
     }
     return url;
   }
@@ -156,7 +157,7 @@ export function ShareChallenge({ receipt, reply }: { receipt: string; reply: boo
       </span>
       <img src={BlackKnight} alt="" draggable={false} />
     </button>
-    <ShareWithFriend kind="challenge" prepare={async () => new URL(await prepareLink()).pathname.split("/")[2]} />
+    {challenge && <ShareWithFriend kind="challenge" target={challenge.id} />}
     {link && <input ref={input} readOnly aria-label={t("challenge.link")} value={link}
       className="mt-3 w-full select-text rounded-lg border border-white/20 bg-black/25 p-2 text-sm"
       onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()} />}

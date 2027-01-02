@@ -33,7 +33,7 @@ for (const app of ['client', 'mobile']) {
       }
       if (url.pathname.endsWith('/friends') && url.searchParams.get('summary') === '1') {
         friendRequests++;
-        return route.fulfill({ json: { success: true, online: 2 } });
+        return route.fulfill({ json: { success: true, online: friendRequests === 1 ? 2 : 0 } });
       }
       if (url.pathname.endsWith('/auth/me')) {
         return route.fulfill({ json: signedIn ? { success: true, user } : { success: false } });
@@ -164,13 +164,21 @@ for (const app of ['client', 'mobile']) {
     await page.waitForURL(origin + '/main');
     await page.locator('button[title="@Knight"] img').waitFor();
     assert.equal(await login.count(), 0);
-    await friends.getByText('2', { exact: true }).waitFor();
+    const badge = friends.getByText('2', { exact: true });
+    await badge.waitFor();
+    const before = await badge.boundingBox();
+    await badge.hover();
+    await page.waitForFunction(width => document.querySelector('.friends-button span').offsetWidth > width + 15, before.width);
+    assert.equal(await badge.getAttribute('data-label'), 'В сети');
     assert.equal(await language.count(), 0);
     assert.equal(friendRequests(), 1);
     await card.click();
     await page.waitForURL(origin + '/puzzles');
+    const refreshed = page.waitForResponse(response => response.url().includes('/friends?summary=1'));
     await page.goBack();
-    await friends.getByText('2', { exact: true }).waitFor();
+    await refreshed;
+    await friends.waitFor();
+    await friends.locator('span').waitFor({ state: 'detached' });
     assert.equal(friendRequests(), 2);
     assert.equal(navigations(), 1);
   });

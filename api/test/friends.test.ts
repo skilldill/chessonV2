@@ -6,6 +6,7 @@ import { FriendInvite, Friendship } from '../models/Friend';
 import { PuzzleChallenge } from '../models/PuzzleChallenge';
 import { Puzzle } from '../models/Puzzle';
 import { markOnline, markOffline, registerFriends } from '../utils/friends';
+import { getDailyFriendships, recordFriendship, registerFriendshipStats } from '../utils/friendshipStats';
 import { deleteUserAndAnonymizeGames } from '../utils/gamePrivacy';
 
 // Only use a fresh database on an explicitly selected local MongoDB.
@@ -18,6 +19,17 @@ test.skipIf(!port)('friendship, private invitations, home presence and account c
       ({ login, email: login + '@example.invalid', password: 'test' })));
     const [a,b,c] = accounts.map(u => String(u._id));
     const app = new Elysia();
+    registerFriendshipStats(app, headers => (headers as Record<string, string>)['x-test-admin'] === 'yes');
+    const stats = (period = 'month', admin = true) => app.handle(new Request(
+      'http://localhost/api/admin/stats/friendships/daily?period=' + period,
+      { headers: { 'x-test-admin': admin ? 'yes' : 'no' } },
+    ));
+    const total = async () => {
+      const response = await stats();
+      expect(response.status).toBe(200);
+      const { days } = await response.json() as { days: { count: number }[] };
+      return days.reduce((sum, day) => sum + day.count, 0);
+    };
     const connected = new Set<string>();
     const home = registerFriends(app, async ({ cookie }) =>
       cookie ? { userId: cookie, userName: 'Player', avatar: '0' } : null, {
@@ -37,6 +49,8 @@ test.skipIf(!port)('friendship, private invitations, home presence and account c
     const relation = (id: string, other: string, action: string, status = 200) =>
       call(id, '/relationship', { other, action }, status);
     const game = { to: b, kind: 'game', settings: { minutes: 5, increment: 2, hints: false } };
+    expect((await stats('year', false)).status).toBe(401);
+    expect((await stats('week')).status).toBe(400);
     await call('', '', undefined, 401);
     expect((await call(a, '/search?q=%40Bel')).people).toEqual([{ id: b, name: 'bella', login: 'bella', avatar: '0' }]);
     await relation(a, a, 'request', 400);
@@ -52,7 +66,10 @@ test.skipIf(!port)('friendship, private invitations, home presence and account c
     await relation(a, b, 'cancel');
     expect((await call(b)).people).toHaveLength(0);
     await relation(a, b, 'request');
+    expect(await total()).toBe(0);
     await relation(b, a, 'accept');
+    await relation(b, a, 'accept', 409);
+    expect(await total()).toBe(1);
     expect((await call(b, '?summary=1')).online).toBe(1);
     markOffline(a);
     expect((await call(b, '?summary=1')).online).toBe(0);
@@ -89,6 +106,7 @@ test.skipIf(!port)('friendship, private invitations, home presence and account c
     expect((await call(b)).invites[0].kind).toBe('challenge');
     await call(a, '/invites', game);
     await relation(b,a,'remove');
+    expect(await total()).toBe(1);
     expect(home(b)).toBeUndefined();
     expect(await FriendInvite.countDocuments()).toBe(0);
     await relation(a,b,'request');
@@ -96,8 +114,15 @@ test.skipIf(!port)('friendship, private invitations, home presence and account c
     await call(a, '/invites', game);
     await deleteUserAndAnonymizeGames(new Types.ObjectId(a));
     expect(home(b)).toBeUndefined();
+    expect(await total()).toBe(2);
     expect(await Friendship.countDocuments()).toBe(0);
     expect(await FriendInvite.countDocuments()).toBe(0);
+    await recordFriendship(new Date('2020-04-30T20:59:59Z'));
+    await recordFriendship(new Date('2020-04-30T21:00:00Z'));
+    const days = await getDailyFriendships('quarter', new Date('2020-05-02T12:00:00Z'));
+    expect(days.slice(-3)).toEqual([
+      { date: '2020-04-30', count: 1 }, { date: '2020-05-01', count: 1 }, { date: '2020-05-02', count: 0 },
+    ]);
   } finally {
     await mongoose.connection.dropDatabase();
     await mongoose.disconnect();

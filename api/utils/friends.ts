@@ -4,6 +4,7 @@ import { FriendInvite, Friendship } from '../models/Friend';
 import { User } from '../models/User';
 import { Game } from '../models/Game';
 import { Tournament } from '../models/Tournament';
+import { recordFriendship } from './friendshipStats';
 import { publicChallenge } from './puzzleChallenges';
 
 type Account = { userId: string; userName: string; avatar: string };
@@ -151,6 +152,8 @@ export function registerFriends(app: Elysia, auth: (headers: { cookie?: string }
     } else if (action === 'accept') {
       const result = await Friendship.updateOne({ _id: key, to: id, accepted: false }, { $set: { accepted: true } });
       if (!result.modifiedCount) return fail(set, 409);
+      // The relationship is already accepted, even if analytics is unavailable.
+      await recordFriendship().catch(error => console.error('Friendship stats write error:', error));
     } else if (action === 'remove') {
       await Friendship.deleteOne({ _id: key, accepted: true });
       forget(id, other);
