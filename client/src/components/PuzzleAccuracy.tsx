@@ -19,7 +19,7 @@ export function PuzzleAccuracy({ results }: { results: boolean[] }) {
   const piece = accuracyPiece(accuracy);
 
   return (
-    <section className="relative isolate flex min-h-28 flex-col justify-center gap-1 overflow-hidden rounded-[1.25rem] bg-linear-to-br from-[#b1f8d2] via-[#70e4bd] to-[#46c4cf] py-4 pl-5 pr-[29%] text-[#082c29] sm:min-h-36 sm:gap-2 sm:pl-7">
+    <section className="puzzle-accuracy relative isolate flex min-h-28 flex-col justify-center gap-1 overflow-hidden rounded-[1.25rem] bg-linear-to-br from-[#b1f8d2] via-[#70e4bd] to-[#46c4cf] py-4 pl-5 pr-[29%] text-[#082c29] sm:min-h-36 sm:gap-2 sm:pl-7">
       <div aria-hidden="true" className="absolute inset-y-0 right-0 -z-10 w-1/2 bg-[conic-gradient(#04534e1a_25%,transparent_0_50%,#04534e1a_0_75%,transparent_0)] bg-size-[56px_56px] mask-l-from-0% mask-l-to-100% sm:bg-size-[72px_72px]" />
       <img
         src={piece}

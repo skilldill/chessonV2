@@ -1,3 +1,5 @@
+import { useLocation } from "react-router-dom";
+import { useHotPuzzleStreak } from "../ProfileScreen/profileData";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HomeModeCard, HomePrimaryCard } from "../../components/HomeCards/HomeCards";
@@ -29,6 +31,11 @@ export const HomeScreen = () => <HomeDashboard />;
 
 export const HomeDashboard = () => {
   const { t } = useTranslation();
+  // HomeRedirect only renders the dashboard at "/" for guests.
+  const { pathname } = useLocation();
+  const hotStreak = useHotPuzzleStreak(pathname !== "/");
+  const puzzleBadges = [t("puzzles.hints")];
+  if (hotStreak) puzzleBadges.push(t("puzzles.streakBadge", { count: hotStreak }));
   const { createRoom, isCreating } = useCreateRoom();
   const { quickPlayLabel, opponentWaiting, openQuickPlay } = useQuickPlayEntry();
   const [isBotModalOpen, setIsBotModalOpen] = useState(false);
@@ -117,10 +124,10 @@ export const HomeDashboard = () => {
         <div className="grid gap-5 min-[900px]:grid-cols-3">
           <HomeModeCard
             title={t("puzzles.puzzles")}
-            tone="green"
+            tone={hotStreak ? "fire" : "green"}
             icon={<PuzzleIcon />}
             features={[t("puzzles.findTheBestMove")]}
-            badges={[t("puzzles.hints")]}
+            badges={puzzleBadges}
             to="/puzzles"
           />
           <HomeModeCard

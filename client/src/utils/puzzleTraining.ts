@@ -1,3 +1,4 @@
+import { guestPuzzleStreak } from "./puzzleStreak";
 import { API_PREFIX } from "../constants/api";
 import type { MoveData } from "../types";
 import type { PuzzleDifficulty, PuzzleListItem } from "../types/puzzle";
@@ -43,6 +44,7 @@ export function readResults(): boolean[] {
 }
 
 export function recordResult(clean: boolean) {
+  guestPuzzleStreak(true);
   try {
     localStorage.setItem(RESULT_KEY, JSON.stringify([...readResults(), clean].slice(-RESULT_LIMIT)));
   } catch {
@@ -91,16 +93,21 @@ export function reportPuzzleCompletion(puzzleId: string, history: MoveData[], cl
   trackCompletion(task);
 }
 
-export async function loadResults(signal: AbortSignal): Promise<boolean[]> {
+export type PuzzleResults = { results: boolean[]; account: "guest" | "signedIn" | "unknown" };
+
+export async function loadResults(signal: AbortSignal): Promise<PuzzleResults> {
   await waitForCompletions();
   try {
     const response = await fetch(`${API_PREFIX}/auth/puzzle-results`, { credentials: "include", signal });
     const data = await response.json();
-    if (data.success && Array.isArray(data.results)) return data.results;
+    if (response.ok && data.success) {
+      if (Array.isArray(data.results)) return { results: data.results, account: "signedIn" };
+      if (data.results === null) return { results: readResults(), account: "guest" };
+    }
   } catch {
     // Older servers only have local results.
   }
-  return readResults();
+  return { results: readResults(), account: "unknown" };
 }
 
 export function levelFor(mode: PuzzleMode, solved: number): PuzzleDifficulty | "all" {

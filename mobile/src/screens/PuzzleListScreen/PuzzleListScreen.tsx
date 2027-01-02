@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useHistory } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { MobilePrimaryFeatureButton } from "../../components/MobileHomeCards/MobileHomeCards";
-import { PuzzleAccuracy } from "../../components/PuzzleAccuracy";
+import { PuzzleOverview } from "./PuzzleOverview";
 import {
-  timedDurations, timedIncrements, nextPuzzle, loadResults,
+  timedDurations, timedIncrements, nextPuzzle, loadResults, type PuzzleResults,
   readTimedSettings, saveTimedSettings, type PuzzleMode,
 } from "../../utils/puzzleTraining";
+import "./PuzzleListScreen.css";
 
 const levels = [
   { mode: "easy", tone: "green" },
@@ -61,15 +62,16 @@ export function PuzzleListScreen() {
   const [pending, setPending] = useState<PuzzleMode | null>(null);
   const [error, setError] = useState("");
 
-  const [results, setResults] = useState<boolean[] | null>(null);
+  const [summary, setSummary] = useState<PuzzleResults>();
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     void loadResults(controller.signal).then(data => {
-      if (!controller.signal.aborted) setResults(data);
+      if (!controller.signal.aborted) setSummary(data);
     });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
 
   function openTimeDialog() {
     setError("");
@@ -99,17 +101,24 @@ export function PuzzleListScreen() {
     <main className="h-dvh overflow-y-auto bg-[#050507] text-white">
       <div className="relative h-14"><AppTopBar /></div>
       <div className="mx-auto max-w-[432px] px-4 pt-3 pb-8">
-        <Link to="/main" className="inline-flex items-center gap-2 text-sm text-white/65 hover:text-white">
-          <span aria-hidden="true">←</span> {t("puzzles.goHome")}
-        </Link>
-        <h1 className="mt-2 mb-3 text-[26px] font-bold tracking-tight sm:mt-3 sm:mb-5 sm:text-4xl">{t("puzzles.puzzles")}</h1>
-        <div className="grid gap-4 sm:gap-5">
-          {results ? <PuzzleAccuracy results={results} /> : (
-            <div className="winter-card min-h-28 animate-pulse sm:min-h-36" data-tone="green" aria-busy />
-          )}
+        <div className="-ml-2 mb-3 flex items-center gap-1">
+          <Link to="/main" aria-label={t("puzzles.goHome")}
+            className="grid size-11 shrink-0 place-items-center rounded-xl active:bg-white/10">
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M16 4 8 12l8 8" />
+            </svg>
+          </Link>
+          <h1 className="text-[26px] font-bold tracking-tight">{t("puzzles.puzzles")}</h1>
+        </div>
+        <div className="grid grid-cols-1 gap-4">
+          <PuzzleOverview summary={summary} retry={() => {
+            setSummary(undefined);
+            setAttempt(value => value + 1);
+          }} />
           <section aria-labelledby="modes-title" aria-busy={pending !== null}>
             <h2 id="modes-title" className="sr-only">{t("puzzles.chooseMode")}</h2>
-            <div className="grid gap-3">
+            <div className="puzzle-modes grid gap-3">
               <MobilePrimaryFeatureButton
                 title={t("timed.title")}
                 subtitle={t("puzzles.timedDescription")}

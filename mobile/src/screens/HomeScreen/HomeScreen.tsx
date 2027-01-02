@@ -1,3 +1,5 @@
+import { useLocation } from "react-router-dom";
+import { useHotPuzzleStreak } from "../ProfileScreen/profileData";
 import { InstallAppButton } from '../../components/InstallApp';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ClockIcon, OfflineHome } from '../../clock/OfflineHome';
@@ -33,6 +35,11 @@ function HomeScreen() {
 const OnlineHome: React.FC = () => {
   useRestoreGame();
   const { t } = useTranslation();
+  // HomeRedirect only renders the dashboard at "/" for guests.
+  const { pathname } = useLocation();
+  const hotStreak = useHotPuzzleStreak(pathname !== "/");
+  const puzzleBadges = [t("puzzles.hints"), t("puzzles.moveHistory")];
+  if (hotStreak) puzzleBadges.push(t("puzzles.streakBadge", { count: hotStreak }));
   const { createRoom, isCreating } = useCreateRoom();
   const { quickPlayLabel, opponentWaiting, openQuickPlay } = useQuickPlayEntry();
   const [clockReady, setClockReady] = useState(false);
@@ -62,7 +69,7 @@ const OnlineHome: React.FC = () => {
         <div className="grid auto-rows-fr gap-4">
           <MobilePrimaryFeatureButton title={t('home.playWithFriend')} subtitle={t('home.createInvite')} badges={[t('home.roomFeature.time')]} tone="purple" icon={<FriendsIcon />} onClick={() => setIsTimeModalOpen(true)} disabled={isCreating} />
           <MobilePrimaryFeatureButton title={t('home.playWithBot')} subtitle={t('home.chooseBot')} badges={[t('home.botFeature.difficulty')]} tone="rose" icon={<BotIcon />} onClick={() => setIsBotModalOpen(true)} disabled={isCreating} />
-          <MobilePrimaryFeatureButton title={t('puzzles.puzzles')} subtitle={t('puzzles.findTheBestMove')} badges={[t('puzzles.hints'), t('puzzles.moveHistory')]} tone="green" icon={<PuzzleIcon />} to="/puzzles" />
+          <MobilePrimaryFeatureButton title={t('puzzles.puzzles')} subtitle={t('puzzles.findTheBestMove')} badges={puzzleBadges} tone={hotStreak ? "fire" : "green"} icon={<PuzzleIcon />} to="/puzzles" />
           <MobilePrimaryFeatureButton
             title={t('room.quickPlay')}
             subtitle={t(opponentWaiting ? 'room.opponentWaiting' : 'room.randomOpponent')}

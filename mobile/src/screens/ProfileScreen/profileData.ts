@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { API_PREFIX } from "../../constants/api";
+import { HOT_STREAK_DAYS, puzzleStreakDays } from "../../utils/puzzleStreak";
 import { waitForCompletions } from "../../utils/puzzleTraining";
 import type { UserGame } from "../../hooks/useUserGames";
 import type { UserTournament } from "../../hooks/useUserTournaments";
@@ -32,10 +33,11 @@ export type GamePage = Pagination & {
 };
 export type TournamentPage = Pagination & { tournaments: UserTournament[] };
 
-export function useAccountData<T>(path: string) {
+export function useAccountData<T>(path: string, enabled = true) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{ path: string; data?: T; failed?: boolean }>();
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     async function load() {
       if (path.startsWith("profile-stats")) await waitForCompletions();
@@ -50,12 +52,28 @@ export function useAccountData<T>(path: string) {
       if (!controller.signal.aborted) setState({ path, failed: true });
     });
     return () => controller.abort();
-  }, [path, attempt]);
+  }, [path, attempt, enabled]);
 
   return {
-    ...(state?.path === path ? state : {}),
+    ...(enabled && state?.path === path ? state : {}),
     retry: () => { setState(undefined); setAttempt(value => value + 1); },
   };
+}
+
+function profileStatsPath() {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  return "profile-stats?zone=" + encodeURIComponent(zone);
+}
+
+export function useProfileStats() {
+  return useAccountData<Stats>(profileStatsPath());
+}
+
+export function useHotPuzzleStreak(enabled: boolean) {
+  type RecentDays = { today: string; puzzles: { activity: Record<string, { total: number }> } };
+  const { data } = useAccountData<RecentDays>(profileStatsPath() + "&scope=recent-puzzle-days", enabled);
+  const days = data ? puzzleStreakDays(data.today, data.puzzles.activity) : 0;
+  return days >= HOT_STREAK_DAYS ? days : 0;
 }
 
 export const percent = (value: number, total: number) => total ? Math.round(100 * value / total) + "%" : "—";

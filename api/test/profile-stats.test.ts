@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Types } from 'mongoose';
-import { gameFinish, gameStats, localDays, puzzleStats } from '../utils/profileStats';
+import { gameFinish, gameStats, localDays, puzzleStats, recentPuzzleDays } from '../utils/profileStats';
 import type { IGame } from '../models/Game';
 
 const user = new Types.ObjectId();
@@ -58,6 +58,22 @@ describe('profile', () => {
     expect(stats.human.streak).toBe(0);
     expect(stats.bot.games).toBe(0);
   });
+  test('home streak includes all consecutive local days, stopping at a gap', async () => {
+    const now = localDays('Europe/Moscow', new Date('2027-01-03T08:00:00Z'));
+    async function* rows() {
+      yield { solvedAt: new Date('2027-01-02T18:00Z') };
+      for (let i = 0; i < 21; i++) {
+        yield { solvedAt: new Date(Date.parse('2027-01-01T22:00Z') - i * 86400000) };
+      }
+      yield { solvedAt: new Date('2026-12-10T12:00Z') };
+      throw new Error('Older history should not be read');
+    }
+    const activity = await recentPuzzleDays(rows(), now);
+    expect(Object.keys(activity)).toHaveLength(21);
+    expect(activity['2027-01-02']).toEqual({ total: 2 });
+    expect(activity['2026-12-10']).toBeUndefined();
+  });
+
   test('puzzle totals, streak and 30-result window are independent', () => {
     const stats = puzzleStats(Array.from({length:31},(_,i)=>({
       difficulty: i<10?'easy':'hard', solvedAt: new Date(i?'2026-03-15':'2024-01-01'), clean:i!==1,

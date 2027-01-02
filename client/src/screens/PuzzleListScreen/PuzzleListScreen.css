@@ -1,0 +1,102 @@
+.puzzle-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+@media (max-width: 639px) {
+  .puzzle-metrics { grid-template-columns: 1fr; gap: 12px; }
+}
+.puzzle-metrics > * {
+  min-height: clamp(120px, 13vw, 144px);
+}
+
+.puzzle-metrics .puzzle-accuracy,
+.puzzle-streak {
+  padding: 12px clamp(20px, 2.5vw, 28px);
+  padding-right: 30%;
+  gap: 6px;
+}
+
+.puzzle-metrics .puzzle-accuracy img { max-width: 30%; right: 5%; }
+.puzzle-metrics .puzzle-accuracy p { font-size: clamp(20px, 2.7vw, 30px); }
+.puzzle-metrics h2 { font-size: 17px; font-weight: 600; line-height: 1.3; }
+.puzzle-metrics strong { font-size: clamp(44px, 5vw, 56px); font-weight: 750; line-height: 1; letter-spacing: -.035em; }
+
+.puzzle-streak {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: 20px;
+  color: #272a32;
+  background: linear-gradient(115deg, #e1e3e7, #a6acb6);
+}
+
+.streak-guest {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 20px;
+  background: #10101b;
+  color: white;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.streak-preview {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  z-index: -1;
+  pointer-events: none;
+  user-select: none;
+  filter: blur(7px);
+  opacity: .38;
+}
+
+.streak-preview .streak-embers { display: none; }
+
+.streak-guest a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 28px;
+  border-radius: 12px;
+  background: white;
+  color: #171721;
+  font-size: 15px;
+  font-weight: 700;
+}
+.streak-guest a:hover { background: #efedff; }
+.streak-guest a:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+
+.streak-value { display: flex; align-items: center; gap: 10px; }
+.puzzle-streak strong span { font-size: .61em; letter-spacing: -.02em; }
+
+.puzzle-streak[data-stage="warm"] {
+  color: #582305;
+  background: radial-gradient(ellipse at 10% 110%, #ffcf65, transparent 62%),
+    linear-gradient(115deg, #ffe2af, #ffab73);
+}
+
+.streak-value .streak-flame {
+  height: 40px;
+  filter: drop-shadow(0 2px 3px #d84a0070);
+}
+
+@media (max-width: 739px) {
+  .puzzle-streak strong { font-size: 38px; }
+  .streak-fires { width: 40%; }
+  .puzzle-streak .streak-embers { left: 60%; }
+}

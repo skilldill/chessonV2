@@ -1,7 +1,8 @@
+import { StreakFire } from "../StreakFire";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-type Tone = "purple" | "green" | "blue" | "yellow" | "rose";
+type Tone = "purple" | "green" | "blue" | "yellow" | "rose" | "fire";
 
 export function HomePrimaryCard({
   title,
@@ -82,6 +83,7 @@ export function HomeModeCard({
 }) {
   const content = (
     <>
+      {tone === "fire" && <StreakFire compact />}
       {featuredBadge ? (
         <span className="labs-new-badge absolute right-4 top-4 rounded-full border border-fuchsia-300/50 bg-fuchsia-500 px-3 py-1 text-xs font-black uppercase tracking-[0.12em] text-white shadow-[0_0_24px_rgba(217,70,239,0.65)]">
           {featuredBadge}
@@ -91,7 +93,7 @@ export function HomeModeCard({
       <h2 className="mt-7 text-2xl font-bold text-white">{title}</h2>
       <div className="mt-6 flex flex-col gap-3" aria-live={opponentWaiting !== undefined ? "polite" : undefined}>
         {features.map((feature) => (
-          <div key={feature} className={`flex items-center gap-3 text-base ${opponentWaiting ? "font-semibold text-emerald-200" : "text-white/75"}`}>
+          <div key={feature} className={`flex items-center gap-3 text-base ${opponentWaiting ? "font-semibold text-emerald-200" : tone === "fire" ? "text-white" : "text-white/75"}`}>
             <span className="winter-card-dot h-1.5 w-1.5 shrink-0 rounded-full" aria-hidden="true" />
             <span>{feature}</span>
           </div>

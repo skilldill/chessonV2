@@ -24,7 +24,7 @@ import { adminTournamentPagination, adminTournamentSummary, playedTournamentFilt
 import { getDailyGameCounts, isStatsPeriod } from './utils/adminGameStats';
 import { getDailyAnalysisCounts } from './utils/adminAnalysisStats';
 import { getDailyPlayerCounts, getWeeklyPlayerRetention } from './utils/adminPlayerRetention';
-import { DAY, gameFinish, gameStats, gameTimeControl, localDays, puzzleStats } from './utils/profileStats';
+import { DAY, gameFinish, gameStats, gameTimeControl, localDays, puzzleStats, recentPuzzleDays } from './utils/profileStats';
 import { getDailyPuzzleCounts } from './utils/adminPuzzleStats';
 import { registerClockStats } from './utils/clockStats';
 import { registerPuzzleDeletion } from './utils/adminPuzzleDeletion';
@@ -3030,9 +3030,20 @@ app.get('/api/auth/profile-stats', async ({ headers, query, set }) => {
     set.status = 400;
     return { success: false, error: 'Invalid time zone' };
   }
-  const filter = ownedGames(new mongoose.Types.ObjectId(user.userId));
   // Include the boundary in every time zone, then trim by the player's calendar day.
   const since = new Date(Date.parse(days.start) - DAY);
+  if (query.scope === 'recent-puzzle-days') {
+    const solutions = PuzzleCompletion.find({
+      ...personalSolutions(user.userId), solvedAt: { $gte: since },
+    }).sort({ solvedAt: -1 }).select('solvedAt -_id').lean().cursor();
+    try {
+      const activity = await recentPuzzleDays(solutions, days);
+      return { success: true, today: days.today, puzzles: { activity } };
+    } finally {
+      await solutions.close();
+    }
+  }
+  const filter = ownedGames(new mongoose.Types.ObjectId(user.userId));
   const [total, games, solutions, account] = await Promise.all([
     Game.countDocuments(filter),
     Game.find({ ...filter, endedAt: { $gte: since } })
@@ -3059,7 +3070,10 @@ app.get('/api/auth/profile-stats', async ({ headers, query, set }) => {
       timedRecords: account?.timedRecords ?? {},
     },
   };
-}, { query: t.Object({ zone: t.Optional(t.String({ maxLength: 80 })) }) });
+}, { query: t.Object({
+  zone: t.Optional(t.String({ maxLength: 80 })),
+  scope: t.Optional(t.Literal('recent-puzzle-days')),
+}) });
 
 app.get('/api/auth/my-games', async ({ headers, query, set }) => {
   try {

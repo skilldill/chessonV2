@@ -7,7 +7,7 @@ import { CHESSBOARD_THEMES } from "../../components/ChessBoardConfigs/ChessBoard
 import { useProfile } from "../../hooks/useProfile";
 import { Activity } from "./Activity";
 import { Overview, Outcomes, Training } from "./Statistics";
-import { dayRange, useDuration, useAccountData, type Stats, type GamePage, type TournamentPage, type Opponent } from "./profileData";
+import { dayRange, useDuration, useAccountData, useProfileStats, type GamePage, type TournamentPage, type Opponent } from "./profileData";
 import "./profile.css";
 
 function Status({ failed, retry }: { failed?: boolean; retry: () => void }) {
@@ -221,8 +221,7 @@ function History({ mode, day, clear }: { mode: Opponent; day: string | null; cle
 export default function ProfileScreen() {
   const { t, i18n } = useTranslation();
   const profile = useProfile();
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const request = useAccountData<Stats>("profile-stats?zone=" + encodeURIComponent(zone));
+  const request = useProfileStats();
   const [mode, setMode] = useState<Opponent>("all");
   const [day, select] = useState<string | null>(null);
   const [editing, edit] = useState(false);

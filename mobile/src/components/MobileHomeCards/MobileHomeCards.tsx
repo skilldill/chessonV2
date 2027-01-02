@@ -1,7 +1,8 @@
+import { StreakFire } from "../StreakFire";
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
 
-export type MobileHomeTone = "purple" | "green" | "blue" | "yellow" | "rose";
+export type MobileHomeTone = "purple" | "green" | "blue" | "yellow" | "rose" | "fire";
 
 type MobilePrimaryFeatureButtonProps = {
   title: string;
@@ -24,21 +25,22 @@ export function MobilePrimaryFeatureButton({ title, subtitle, badges, tone, icon
   }`;
   const content = (
     <>
+      {tone === "fire" && <StreakFire compact />}
       {featuredBadge ? (
         <span className="labs-new-badge absolute right-3 top-3 rounded-full border border-fuchsia-300/50 bg-fuchsia-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-white shadow-[0_0_20px_rgba(217,70,239,0.65)]">
           {featuredBadge}
         </span>
       ) : null}
-      <div className="relative flex flex-1 items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
+      <div className="winter-card-content relative flex flex-1 items-start justify-between gap-3">
+        <div className="winter-card-details flex min-w-0 items-start gap-3">
           <HomeIconBadge>{icon}</HomeIconBadge>
           <div className="min-w-0">
             <p className="m-0 p-0 text-left text-xl font-bold leading-tight">{title}</p>
             <p aria-live={opponentWaiting !== undefined ? "polite" : undefined}
-              className={`m-0 mt-1.5 text-left text-sm ${opponentWaiting ? "font-semibold text-emerald-200" : "text-white/75"}`}>
+              className={`m-0 mt-1.5 text-left text-sm ${opponentWaiting ? "font-semibold text-emerald-200" : tone === "fire" ? "text-white" : "text-white/75"}`}>
               {subtitle}
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="winter-card-badges mt-3 flex flex-wrap gap-2">
               {badges.map((badge) => (
                 <HomeBadge key={badge}>{badge}</HomeBadge>
               ))}

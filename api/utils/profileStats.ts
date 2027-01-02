@@ -113,6 +113,24 @@ export function gameStats(games: GameRow[], userId: string, days: ReturnType<typ
   return stats;
 }
 
+// Read newest first and stop at the first missed day. Today is still in progress.
+export async function recentPuzzleDays(
+  rows: AsyncIterable<{ solvedAt: Date }>,
+  days: ReturnType<typeof localDays>,
+) {
+  const activity: Record<string, { total: number }> = {};
+  let previous = Date.parse(days.today);
+  for await (const { solvedAt } of rows) {
+    const key = days.key(solvedAt);
+    if (key > days.today) continue;
+    const date = Date.parse(key);
+    if (key < days.start || previous - date > DAY) break;
+    (activity[key] ??= { total: 0 }).total++;
+    previous = date;
+  }
+  return activity;
+}
+
 export function puzzleStats(rows: PuzzleRow[], days: ReturnType<typeof localDays>) {
   const level = () => ({ total: 0, clean: 0 });
   const levels = { easy: level(), medium: level(), hard: level() };
