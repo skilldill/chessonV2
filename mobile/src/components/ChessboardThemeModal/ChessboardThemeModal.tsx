@@ -1,3 +1,4 @@
+import { preloadPieces } from "../../utils/pieceSets";
 import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -24,6 +25,7 @@ export const ChessboardThemeModal = ({
     green: t("profile.greenTheme"),
     brown: t("profile.woodTheme"),
     blue: t("profile.blueTheme"),
+    dagestan: t("profile.dagestanTheme"),
     magic: <span>{t("profile.magicTheme")} <span className="font-extrabold bg-gradient-to-r from-[#10D6E8] to-[#D079DF] bg-clip-text text-transparent">
       {t("theme.newTheme")}
     </span></span>,
@@ -56,7 +58,7 @@ export const ChessboardThemeModal = ({
             <button
               key={theme}
               type="button"
-              onClick={() => onSelectTheme(theme)}
+              onClick={() => { preloadPieces(theme); onSelectTheme(theme); }}
               className={`btn-client w-full text-left border transition-all duration-200 active:scale-[0.98] focus:outline-none touch-manipulation overflow-hidden ${selectedTheme === theme
                   ? 'bg-[#4F39F6]/22 text-white border-[#555ab9]/70 shadow-[0_0_0_1px_rgba(45,122,79,0.35)_inset]'
                   : 'btn-client-preset text-white/90 border-white/15'

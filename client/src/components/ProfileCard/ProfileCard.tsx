@@ -70,7 +70,7 @@ export const ProfileCard = () => {
     }
   };
 
-  const activeThemeLabel = activeTheme === "magic" ? t("profile.magicTheme") : t("profile.defaultTheme");
+  const activeThemeLabel = t("profile." + activeTheme + "Theme", { defaultValue: t("profile.defaultTheme") });
 
   if (loading) {
     return (

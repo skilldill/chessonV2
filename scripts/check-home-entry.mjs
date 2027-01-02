@@ -102,7 +102,7 @@ for (const project of ['client', 'mobile']) {
     export { RoomTimeModal } from './src/components/RoomTimeModal/RoomTimeModal';
     export { parseFriendGameSettings } from './src/utils/friendGameEntry';
     export { parseBotGameSettings } from './src/utils/botGameEntry';`;
-  const output = buildSync({ stdin: { contents, resolveDir: fileURLToPath(new URL(`${project}/`, root)), loader: 'tsx' }, bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic', loader: { '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.css': 'empty' }, define: { 'import.meta.env': JSON.stringify({ VITE_TEST_MODE: true }) } });
+  const output = buildSync({ stdin: { contents, resolveDir: fileURLToPath(new URL(`${project}/`, root)), loader: 'tsx' }, bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic', loader: { '.png': 'dataurl', '.webp': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.css': 'empty' }, define: { 'import.meta.env': JSON.stringify({ VITE_TEST_MODE: true }) } });
   const module = { exports: {} };
   runInNewContext(output.outputFiles[0].text, { module, exports: module.exports, require: name => name === 'react-chessboard-ui' ? {} : require(name), console, window: { innerHeight: 844 }, localStorage: { getItem: () => null }, URLSearchParams, crypto: globalThis.crypto });
   const { Home, PuzzleListScreen, RoomTimeModal, resources, parseFriendGameSettings, parseBotGameSettings } = module.exports;

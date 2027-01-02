@@ -4,11 +4,9 @@ import { useTranslation } from "react-i18next";
 import { dismissAccountStories, shouldSkipAccountStories } from "../utils/accountStories";
 import { ProfileContext } from "../hooks/useUserAppearancePreload";
 import { MEM_AVATARS } from "../constants/avatars";
-import whiteKnight from "../assets/pieces/magicPieces/knight-white.png";
-import blackKnight from "../assets/pieces/magicPieces/knight-black.png";
-import queen from "../assets/pieces/magicPieces/queen-white.png";
-import light from "../assets/pieces/magicPieces/square-light.png";
-import dark from "../assets/pieces/magicPieces/square-dark.png";
+import whiteKnight from "../assets/pieces/magicPieces/knight-white.webp";
+import blackKnight from "../assets/pieces/magicPieces/knight-black.webp";
+import queen from "../assets/pieces/magicPieces/queen-white.webp";
 import { StreakFire } from "./StreakFire";
 import "./account-stories.css";
 
@@ -48,7 +46,7 @@ function Artwork({ story }: { story: typeof stories[number] }) {
     case "theme":
       return <div className="story-magic">
         <div>{Array.from({ length: 32 }, (_, i) =>
-          <img key={i} src={(i + Math.floor(i / 8)) % 2 ? dark : light} alt="" />)}</div>
+          <i key={i} className={(i + Math.floor(i / 8)) % 2 ? "magicDarkSquare" : "magicLightSquare"} />)}</div>
         <img src={blackKnight} alt="" /><img src={whiteKnight} alt="" /><img src={queen} alt="" />
       </div>;
   }

@@ -51,29 +51,108 @@
 }
 
 .magicLightSquare {
-    background-image: url(../../assets/pieces/magicPieces/square-light.png);
-    background-size: cover;
-    opacity: .8;
-    filter: grayscale(100%);
+  background-color: #c3d2ee;
+  background-image: linear-gradient(140deg, #d0e0f9eb, #adbeebdf),
+    url(../../assets/pieces/magicPieces/square-light.webp);
 }
 
 .magicDarkSquare {
-    background-image: url(../../assets/pieces/magicPieces/square-dark.png);
-    background-size: cover;
-    opacity: .8;
-    filter: grayscale(70%);
+  background-color: #66639d;
+  background-image: linear-gradient(140deg, #797ab1ed, #5c579adb),
+    url(../../assets/pieces/magicPieces/square-dark.webp);
 }
 
 .dagestanLightSquare {
-  background-image: url(../../assets/pieces/dagestanPieces/square-light.png);
-  background-size: cover;
+  background-color: #dedac1;
+  background-image: linear-gradient(140deg, #efe7cfe8, #cdd0bddd),
+    url(../../assets/pieces/dagestanPieces/square-light.webp);
 }
 
 .dagestanDarkSquare {
-  background-image: url(../../assets/pieces/dagestanPieces/square-dark.png);
+  background-color: #4a7873;
+  background-image: linear-gradient(140deg, #5e8e87eb, #376865df),
+    url(../../assets/pieces/dagestanPieces/square-dark.webp);
+}
+
+.magicLightSquare, .magicDarkSquare, .dagestanLightSquare, .dagestanDarkSquare {
   background-size: cover;
-  filter: grayscale(10%);
-  opacity: .8;
+}
+
+/* Override the board library's default marker regardless of CSS import order. */
+div.themed-move-mark {
+  background-color: #14233b;
+  box-shadow: 0 0 0 1.5px #fffd;
+}
+
+.chess-piece[data-color="white"] {
+  filter: drop-shadow(0 1px 1.5px #14172dc9);
+}
+
+.chess-piece[data-color="black"] {
+  filter: drop-shadow(0 0 1px #fff9ea) drop-shadow(0 1px 1.5px #18152780);
+}
+
+.chess-piece {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-size: 400% 300%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+div.dagestan-selected {
+  border-color: #ffce6c;
+  background-color: #276058;
+  box-shadow: inset 0 0 0 1px #795731;
+}
+
+.magic-selected:has(.magic-piece) {
+  border-color: #ffbc56;
+  background: radial-gradient(ellipse at 50% 105%, #bb541c, #542d25 58%, #30212d);
+  box-shadow: inset 0 0 9px #ff8a2366;
+}
+
+/* The board draws a fixed copy while dragging. Only that copy should emit sparks. */
+.magic-selected .magic-piece,
+[style*="position: fixed"] > .magic-piece {
+  position: relative;
+  filter: drop-shadow(0 0 3px #ff941e);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.magic-selected .magic-piece, [style*="position: fixed"] > .magic-piece)::before,
+  :is(.magic-selected .magic-piece, [style*="position: fixed"] > .magic-piece)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 2.4% 4% at 16% 74%, #fff8ac 30%, #ff6800 78%, transparent),
+      radial-gradient(ellipse 1.8% 2.8% at 35% 92%, #fff8ac 30%, #ff7b00 78%, transparent),
+      radial-gradient(ellipse 2.3% 3.6% at 84% 61%, #fff8ac 30%, #ff5700 78%, transparent),
+      radial-gradient(ellipse 1.9% 3% at 73% 85%, #ffe478 30%, #ff6500 78%, transparent);
+    filter: drop-shadow(0 0 2px #ff5800);
+    animation: magic-embers 1.45s linear -0.3s infinite;
+  }
+
+  :is(.magic-selected .magic-piece, [style*="position: fixed"] > .magic-piece)::after {
+    animation-duration: 1.8s;
+    animation-delay: -0.85s;
+    scale: -1 1;
+  }
+
+  [style*="position: fixed"] + * .magic-selected .magic-piece::before,
+  [style*="position: fixed"] + * .magic-selected .magic-piece::after {
+    content: none;
+  }
+}
+
+@keyframes magic-embers {
+  0% { opacity: 0; transform: translateY(8%) scale(.8); }
+  18% { opacity: 1; }
+  45% { opacity: .95; transform: translate(6%, -37%) scale(1.05); }
+  75% { opacity: .7; transform: translate(-4%, -72%) scale(.95); }
+  100% { opacity: 0; transform: translate(5%, -105%) scale(.65); }
 }
 
 .hideFigureEffectWithLight {

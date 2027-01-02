@@ -1,3 +1,4 @@
+import { preloadPieces } from "../../utils/pieceSets";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -61,7 +62,7 @@ export const ChessboardThemeModal = ({
             <button
               key={theme}
               type="button"
-              onClick={() => onSelectTheme(theme)}
+              onClick={() => { preloadPieces(theme); onSelectTheme(theme); }}
               disabled={isSaving}
               className={`w-full rounded-xl px-4 py-3 text-left border transition-all duration-200 active:scale-[0.98] focus:outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${selectedTheme === theme
                   ? "bg-[#4F39F6]/20 text-white border-[#555ab9]/70"

@@ -1,18 +1,26 @@
+import { useSyncExternalStore } from "react";
+import { DEFAULT_PIECES_MAP } from "react-chessboard-ui";
+import { pieceSets } from "../../utils/pieceSets";
+import type { ChessboardConfig } from "../../types";
 import './ChessBoardConfigs.css';
 
-import KingWhitePNG from '../../assets/pieces/magicPieces/king-white.png';
-import KingBlackPNG from '../../assets/pieces/magicPieces/king-black.png';
-import QueenWhitePNG from '../../assets/pieces/magicPieces/queen-white.png';
-import QueenBlackPNG from '../../assets/pieces/magicPieces/queen-black.png';
-import RookWhitePNG from '../../assets/pieces/magicPieces/rook-white.png';
-import RookBlackPNG from '../../assets/pieces/magicPieces/rook-black.png';
-import BishopWhitePNG from '../../assets/pieces/magicPieces/bishop-white.png';
-import BishopBlackPNG from '../../assets/pieces/magicPieces/bishop-black.png';
-import KnightWhitePNG from '../../assets/pieces/magicPieces/knight-white.png';
-import KnightBlackPNG from '../../assets/pieces/magicPieces/knight-black.png';
-import PawnWhitePNG from '../../assets/pieces/magicPieces/pawn-white.png';
-import PawnBlackPNG from '../../assets/pieces/magicPieces/pawn-black.png';
-import { ChessboardConfig } from '../../types';
+// Both sheets have four columns, with each white piece followed by its black counterpart.
+const names = ["pawn", "knight", "bishop", "rook", "queen", "king"]
+    .flatMap(type => [type + "-white", type + "-black"]);
+
+function createPiecesMap(theme: keyof typeof pieceSets) {
+    const sheet = pieceSets[theme];
+    function Piece({ index }: { index: number }) {
+        const source = useSyncExternalStore(sheet.subscribe, sheet.getSource, () => "");
+        if (!source) return DEFAULT_PIECES_MAP[names[index]]("80%");
+
+        return <span aria-hidden="true" data-color={index % 2 ? "black" : "white"} className={`chess-piece ${theme}-piece`} style={{
+            backgroundImage: `url("${source}")`,
+            backgroundPosition: `${(index % 4) * 100 / 3}% ${Math.floor(index / 4) * 50}%`,
+        }} />;
+    }
+    return Object.fromEntries(names.map((name, index) => [name, () => <Piece index={index} />]));
+}
 
 export const CHESSBOARD_THEMES: Record<string, ChessboardConfig> = {
     default: {
@@ -20,46 +28,23 @@ export const CHESSBOARD_THEMES: Record<string, ChessboardConfig> = {
         darkSquareClassName: 'defaultDarkSquare',
         possibleMoveMarkClassName: 'defaultPossibleMoveMark',
     },
-    // green: {
-    //     lightSquareClassName: 'greenLightSquare',
-    //     darkSquareClassName: 'greenDarkSquare',
-    //     possibleMoveMarkClassName: 'greenPossibleMoveMark',
-    // },
-    // brown: {
-    //     lightSquareClassName: 'brownLightSquare',
-    //     darkSquareClassName: 'brownDarkSquare',
-    //     possibleMoveMarkClassName: 'brownPossibleMoveMark',
-    // },
-    // blue: {
-    //     lightSquareClassName: 'blueLightSquare',
-    //     darkSquareClassName: 'blueDarkSquare',
-    //     possibleMoveMarkClassName: 'bluePossibleMoveMark',
-    // },
+
+    dagestan: {
+        lightSquareClassName: 'dagestanLightSquare',
+        darkSquareClassName: 'dagestanDarkSquare',
+        selectedSquareClassName: 'dagestan-selected',
+        possibleMoveMarkClassName: "themed-move-mark",
+        piecesMap: createPiecesMap("dagestan"),
+    },
+
     magic: {
         pieceSizePercent: 95,
+        selectedSquareClassName: "magic-selected",
         lightSquareClassName: "magicLightSquare",
         darkSquareClassName: "magicDarkSquare",
-        // hidePieceEffectClassName: 'hideFigureEffectWithBurn',
-        // onHidePieces: (piece) => {
-        //     setTimeout(() => {
-        //         piece.position = [8, piece.position![1]]
-        //     }, 1000)
-        // },
-        piecesMap: {
-            "pawn-white": (size) => <img width={size} src={PawnWhitePNG} />,
-            "pawn-black": (size) => <img width={size} src={PawnBlackPNG} />,
-            "knight-white": (size) => <img width={size} src={KnightWhitePNG} />,
-            "knight-black": (size) => <img width={size} src={KnightBlackPNG} />,
-            "bishop-white": (size) => <img width={size} src={BishopWhitePNG} />,
-            "bishop-black": (size) => <img width={size} src={BishopBlackPNG} />,
-            "rook-white": (size) => <img width={size} src={RookWhitePNG} />,
-            "rook-black": (size) => <img width={size} src={RookBlackPNG} />,
-            "queen-white": (size) => <img width={size} src={QueenWhitePNG} />,
-            "queen-black": (size) => <img width={size} src={QueenBlackPNG} />,
-            "king-white": (size) => <img width={size} src={KingWhitePNG} />,
-            "king-black": (size) => <img width={size} src={KingBlackPNG} />
-        },
-    }
+        possibleMoveMarkClassName: "themed-move-mark",
+        piecesMap: createPiecesMap("magic"),
+    },
 };
 
 export const DEFAULT_CHESSBOARD_CONFIG: ChessboardConfig = CHESSBOARD_THEMES.default;

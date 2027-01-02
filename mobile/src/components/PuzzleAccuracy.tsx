@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
-import Knight from "../assets/pieces/magicPieces/knight-black.png";
-import Pawn from "../assets/pieces/magicPieces/pawn-black.png";
-import Queen from "../assets/pieces/magicPieces/queen-black.png";
+import Knight from "../assets/pieces/magicPieces/knight-black.webp";
+import Pawn from "../assets/pieces/magicPieces/pawn-black.webp";
+import Queen from "../assets/pieces/magicPieces/queen-black.webp";
 
 const MIN_RESULTS_FOR_ACCURACY = 10;
 

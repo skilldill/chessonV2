@@ -1,3 +1,5 @@
+import { preloadPieces } from "./pieceSets";
+
 export const CHESSBOARD_THEME_STORAGE_KEY = 'chesson_chessboard_theme';
 
 export const getChessboardThemeFromStorage = (): string => {
@@ -7,5 +9,6 @@ export const getChessboardThemeFromStorage = (): string => {
 
 export const setChessboardThemeToStorage = (theme: string): void => {
   if (typeof window === 'undefined') return;
+  preloadPieces(theme);
   localStorage.setItem(CHESSBOARD_THEME_STORAGE_KEY, theme);
 };

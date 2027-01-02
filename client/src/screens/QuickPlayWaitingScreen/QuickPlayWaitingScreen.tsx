@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useHistory, useLocation } from "react-router-dom";
 import { API_PREFIX } from "../../constants/api";
-import knight from "../../assets/pieces/magicPieces/knight-white.png";
+import knight from "../../assets/pieces/magicPieces/knight-white.webp";
 import styles from "./SearchStatus.module.css";
 import { WarmupPuzzles } from "./WarmupPuzzles";
 import { useTranslation } from "react-i18next";

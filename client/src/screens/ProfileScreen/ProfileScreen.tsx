@@ -1,3 +1,4 @@
+import { preloadPieces } from "../../utils/pieceSets";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -127,7 +128,7 @@ function Settings({ profile, close }: { profile: ReturnType<typeof useProfile>; 
         <legend>{t("profile.chessboardTheme")}</legend>
         <div className="pf-themes">
           {Object.entries(CHESSBOARD_THEMES).map(([key, config]) => (
-            <button type="button" key={key} aria-pressed={key === theme} onClick={() => setTheme(key)}>
+            <button type="button" key={key} aria-pressed={key === theme} onClick={() => { preloadPieces(key); setTheme(key); }}>
               <span>{[0,1,1,0].map((dark, i) => <i key={i} className={dark ? config.darkSquareClassName : config.lightSquareClassName} />)}</span>
               {t("profile." + key + "Theme", {defaultValue: key})}
             </button>

@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { API_PREFIX } from "../../constants/api";
-import WhiteKnight from "../../assets/pieces/magicPieces/knight-white.png";
-import BlackKnight from "../../assets/pieces/magicPieces/knight-black.png";
+import WhiteKnight from "../../assets/pieces/magicPieces/knight-white.webp";
+import BlackKnight from "../../assets/pieces/magicPieces/knight-black.webp";
 import { timedDurations, timedIncrements } from "../../utils/puzzleTraining";
 
 const endpoint = `${API_PREFIX}/puzzles/timed/challenges`;
