@@ -1,7 +1,8 @@
+import { AccountStories } from "../../components/AccountStories";
 import { InvitationToast } from "../../friends/FriendTools";
 import { useLocation } from "react-router-dom";
 import { useHotPuzzleStreak } from "../ProfileScreen/profileData";
-import { InstallAppButton } from '../../components/InstallApp';
+import { InstallAppButton, deferInstallReminder } from '../../components/InstallApp';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ClockIcon, OfflineHome } from '../../clock/OfflineHome';
 import { useTranslation } from 'react-i18next';
@@ -65,6 +66,7 @@ const OnlineHome: React.FC = () => {
 
   return (
     <div data-idle-home={!isCreating && !isBotModalOpen && !isTimeModalOpen ? "" : undefined} className="relative min-h-full w-full overflow-y-auto bg-[#050507] text-white" style={{ height: window.innerHeight }}>
+      {!isCreating && !isBotModalOpen && !isTimeModalOpen && <AccountStories mobile onShow={deferInstallReminder} />}
       {invitation && !isCreating && !isBotModalOpen && !isTimeModalOpen && <InvitationToast key={invitation.id} notice={invitation} />}
       <div className="fixed top-0 left-0 right-0 z-1"><AppTopBar /></div>
       <div className="mx-auto flex w-full max-w-[432px] flex-col gap-4 px-4 pb-8 pt-[74px]">

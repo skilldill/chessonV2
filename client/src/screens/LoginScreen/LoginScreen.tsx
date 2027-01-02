@@ -1,3 +1,4 @@
+import { dismissAccountStories } from "../../utils/accountStories";
 import { PrivacyLinks } from "../../components/PrivacyLinks";
 import { useState, useEffect } from "react";
 import { useHistory, useLocation, Link } from "react-router-dom";
@@ -51,6 +52,7 @@ export const LoginScreen = () => {
       const data = await response.json();
 
       if (data.success) {
+        dismissAccountStories();
         window.dispatchEvent(new Event("chesson-profile-updated"));
         history.replace(destination);
       } else {

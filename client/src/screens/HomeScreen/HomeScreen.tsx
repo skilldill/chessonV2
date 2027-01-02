@@ -1,3 +1,4 @@
+import { AccountStories } from "../../components/AccountStories";
 import { InvitationToast } from "../../friends/FriendTools";
 import { useLocation } from "react-router-dom";
 import { useHotPuzzleStreak } from "../ProfileScreen/profileData";
@@ -98,6 +99,7 @@ export const HomeDashboard = () => {
 
   return (
     <main data-idle-home={!isCreating && !isBotModalOpen && !isTimeModalOpen ? "" : undefined} className="min-h-[calc(100vh-77px)] bg-[#050507] text-white">
+      {!isCreating && !isBotModalOpen && !isTimeModalOpen && <AccountStories />}
       {invitation && !isCreating && !isBotModalOpen && !isTimeModalOpen && <InvitationToast key={invitation.id} notice={invitation} />}
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-6 py-8">
         <div className="grid gap-5 min-[900px]:grid-cols-2">

@@ -22,8 +22,12 @@ function canRemind() {
   }
 }
 
-function rememberOffer() {
+export function deferInstallReminder() {
   shownThisVisit = true;
+}
+
+function rememberOffer() {
+  deferInstallReminder();
   try {
     localStorage.setItem(reminderKey, String(Date.now() + week));
   } catch {

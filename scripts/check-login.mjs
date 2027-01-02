@@ -27,6 +27,10 @@ for (const app of ['client', 'mobile']) {
       const request = route.request();
       const url = new URL(request.url());
       if (url.origin !== origin) return route.abort();
+      if (url.pathname.endsWith('/auth/logout')) {
+        signedIn = false;
+        return route.fulfill({ json: { success: true } });
+      }
       if (url.pathname.endsWith('/auth/login')) {
         signedIn = request.postDataJSON().password === 'valid';
         return route.fulfill({ json: signedIn ? { success: true, user } : { success: false, error: 'Invalid login' } });
@@ -72,6 +76,7 @@ for (const app of ['client', 'mobile']) {
       await card.waitFor();
     };
     await open();
+    assert.equal(await page.locator('dialog.account-stories').count(), 0);
     assert.equal(await card.getAttribute('data-tone'), 'green');
     assert.equal(await card.locator('.streak-flame').count(), 0);
     assert.equal(await card.getByText(/^Серия /).count(), 0);
@@ -136,9 +141,64 @@ for (const app of ['client', 'mobile']) {
     await check('0 дней', 'idle', 0);
   });
 
+  test(`${app}: guest stories are shown once and lead to login from every slide`, async t => {
+    const { page, origin } = await setup(t);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const dialog = page.locator('dialog.account-stories[open]');
+    await page.goto(origin + '/puzzles');
+    await page.locator('.streak-guest').waitFor();
+    assert.equal(await dialog.count(), 0);
+    await page.goto(origin + '/');
+    await dialog.waitFor();
+    const box = await dialog.boundingBox();
+    if (app === 'mobile') assert.equal(box.height, page.viewportSize().height);
+    else assert.ok(box.width < page.viewportSize().width / 2);
+    const auth = dialog.getByRole('link', { name: 'К авторизации' });
+    for (const story of ['activity', 'streak', 'friends', 'theme']) {
+      assert.equal(await dialog.getAttribute('data-story'), story);
+      assert.equal(await auth.getAttribute('href'), '/login');
+      if (story !== 'theme') await dialog.getByRole('button', { name: 'Следующая история' }).click();
+    }
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await dialog.getAttribute('data-story'), 'friends');
+    await auth.click();
+    await page.waitForURL(origin + '/login');
+    await page.goBack();
+    await page.locator('[data-idle-home]').waitFor();
+    assert.equal(await dialog.count(), 0);
+    await page.reload();
+    await page.locator('a[href="/login"]').waitFor();
+    assert.equal(await dialog.count(), 0);
+  });
+
+  for (const signedIn of [true, false]) {
+    test(`${app}: no intro after signing out of a ${signedIn ? 'restored' : 'new'} session`, async t => {
+      const { page, origin, user } = await setup(t, { signedIn });
+      await page.route('**/auth/profile-stats?**', route => route.fulfill({ json: { success: false } }));
+      if (!signedIn) {
+        await page.goto(origin + '/login');
+        await page.locator('input[type="text"]').fill(user.login);
+        await page.locator('input[type="password"]').fill('valid');
+        await page.locator('button[type="submit"]').click();
+        await page.waitForURL(origin + '/main');
+      }
+      await page.goto(origin + '/profile');
+      await page.getByRole('button', { name: 'Меню профиля' }).click();
+      await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+      await page.waitForURL(origin + '/login');
+      await page.goto(origin + '/');
+      await page.locator('[data-idle-home]').waitFor();
+      await page.locator('a[href="/login"]').waitFor();
+      assert.equal(await page.locator('dialog.account-stories').count(), 0);
+    });
+  }
+
   test(`${app}: login replaces the guest link with the profile without reloading`, async t => {
     const { page, origin, user, navigations, profileRequests, friendRequests } = await setup(t);
     await page.goto(origin + '/');
+    const intro = page.locator('dialog.account-stories[open]');
+    await intro.getByRole('button', { name: 'Закрыть' }).click();
+    await intro.waitFor({ state: 'detached' });
     const login = page.locator('a[href="/login"]');
     const card = page.locator('a[href="/puzzles"]');
     await card.waitFor();

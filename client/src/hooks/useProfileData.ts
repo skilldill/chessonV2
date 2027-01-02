@@ -1,3 +1,4 @@
+import { dismissAccountStories } from "../utils/accountStories";
 import { useState, useEffect } from "react";
 import { API_PREFIX } from "../constants/api";
 import { setChessboardThemeToStorage } from "../utils/appearanceStorage";
@@ -8,6 +9,7 @@ export const useProfileData = () => {
   const [name, setName] = useState("");
   const [avatarIndex, setAvatarIndex] = useState(0);
   const [chessboardTheme, setChessboardTheme] = useState("default");
+  const [isGuest, setIsGuest] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -17,6 +19,7 @@ export const useProfileData = () => {
       activeRequest = new AbortController();
       const { signal } = activeRequest;
       setLoading(true);
+      setIsGuest(false);
       try {
         const response = await fetch(`${API_PREFIX}/auth/me`, {
           credentials: "include",
@@ -27,6 +30,7 @@ export const useProfileData = () => {
         if (signal.aborted) return;
 
         if (data.success && data.user) {
+          dismissAccountStories();
           setLogin(data.user.login);
           setJoined(data.user.createdAt || "");
           setName(data.user.name || data.user.login);
@@ -35,6 +39,7 @@ export const useProfileData = () => {
           setChessboardTheme(theme);
           setChessboardThemeToStorage(theme);
         } else {
+          setIsGuest(response.ok && data.success === false);
           setLogin("");
           setName("");
         }
@@ -55,6 +60,7 @@ export const useProfileData = () => {
 
   return {
     joined,
+    isGuest,
     login,
     name,
     avatarIndex,

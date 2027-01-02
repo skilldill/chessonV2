@@ -46,6 +46,7 @@ for (const app of ['client', 'mobile']) {
     const update = page.getByRole('button', { name: 'Обновить', exact: true });
     await page.goto(origin + '/');
     await home.waitFor();
+    await page.locator('.account-stories[open] header button').last().click();
     assert.equal(await page.locator('meta[name="chesson-build"]').getAttribute('content'), buildId);
     assert.ok(server.checks > 0);
     assert.equal(await update.count(), 0);
@@ -145,7 +146,13 @@ for (const platform of ['iPhone', 'Android']) {
     assert.equal(await dialog.count(), 0);
 
     await page.goto(origin + '/?from=invite');
+    const intro = page.locator('dialog.account-stories[open]');
+    await intro.getByRole('button', { name: 'Закрыть' }).click();
+    await page.clock.fastForward(2500);
+    assert.equal(await dialog.count(), 0, 'install reminder waits until a later visit');
+    await page.reload();
     await install.waitFor();
+    assert.equal(await intro.count(), 0);
     if (platform === 'Android') {
       await page.evaluate(() => {
         const offer = new Event('beforeinstallprompt', { cancelable: true });
